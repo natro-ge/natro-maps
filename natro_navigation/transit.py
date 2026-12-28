@@ -1,20 +1,24 @@
 """Trips by metro, bus and on foot, and by car to a metro station and on from there.
 
-There's no timetable for Tbilisi to go by, only how often lines go (timetable.json), so every time here is an estimate:
-a wait is half the time between two trains or buses. With no clock times in it, a trip can be worked out backwards
-from its end, which gives the time left from every station at once: that's what park and ride needs.
+There's no timetable for Tbilisi to go by, only how often lines go (timetable.json), so its times are estimates: a wait
+is half the time between two trains or buses. Rustavi's buses have a timetable (bus_times.py), and are waited for until
+they come.
 
-The search is over (place, which stops are done). Places are bus stops, station entrances, platforms, a line at each
-of its stops (being on board), and the places that would do for the stops asked for.
+The searches are over (place, which stops are done). Places are bus stops, station entrances, platforms, a line at each
+of its stops (being on board), and the places that would do for the stops asked for. There are two:
+- _by_clock goes from the start at a time, or back from the end when it's to be there by one.
+- _search goes back from the end with no clock, only with usual waits. That gives the time left from every station at
+  once: that's what park and ride needs, and its waits are set right afterwards (_on_time).
 """
 import heapq
 import json
 import math
 import os
 import sqlite3
+from bisect import bisect_left, bisect_right
 from collections import defaultdict
 from dataclasses import dataclass, field, replace
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from natro_navigation import days
@@ -35,6 +39,9 @@ FIRST_WALK, FIRST_WALK_TO_METRO = 1100, 1800  # and at either end of the trip
 NEAREST = 4  # places of one kind looked at around each stop
 # A change is a nuisance beyond its wait: one is worth it only when it saves this many seconds more.
 NUISANCE = 120
+# Seconds before a bus that has a timetable leaves, to be at its stop. Most of the first ones timed (2026-12-28) came
+# between 4 minutes early and 8 late.
+EARLY = 3 * 60
 LONGEST = 3 * 3600  # seconds; no trip here is worth more
 LONGEST_WALK = 45 * 60  # on foot all the way, to be worth showing
 PARKING_SECONDS = 5 * 60  # finding a place at the station and walking to its entrance
@@ -55,15 +62,18 @@ class Leg:
     towards: str = ""
     stops: int = 0
     place: Place | None = None
-    ride: tuple[int, int, int] | None = None  # line, first and last call: for its shape
+    ride: tuple | None = None  # line, first and last call: for its shape
+    leaves: datetime | None = None  # by the timetable, where there's one
 
 
 @dataclass(frozen=True)
 class Way:
-    """One way there. kind: transit, park_ride or walk. live: the driving in it, when a provider was asked."""
+    """One way there. kind: transit, park_ride or walk. live: the driving in it, when a provider was asked. starts: when
+    to leave. To be there by a time, that's as late as the timetable allows, so it can end before it."""
     kind: str
     legs: tuple[Leg, ...]
     live: Live | None = None
+    starts: datetime | None = None
 
     @property
     def seconds(self):
@@ -79,7 +89,7 @@ class Way:
 
 @dataclass
 class Line:
-    id: int
+    id: int | str
     kind: str
     ref: str
     name: str
@@ -90,6 +100,7 @@ class Line:
     calls: list = field(default_factory=list)  # (stop's number, metres, may get on, may get off)
     first: int = 0  # the node of being on board at the first call
     ride: list = field(default_factory=list)  # seconds from each call to the next, with no traffic
+    table: object = None  # bus_times.Table, when it's known when it goes
 
     @property
     def shown(self):
@@ -121,10 +132,12 @@ class Transit:
         for index, line in enumerate(lines):
             line.first = node
             node += len(line.calls)
-            line.ride = [self._ride(line, a[1], b[1]) for a, b in zip(line.calls, line.calls[1:])]
+            line.ride = line.table.ride if line.table else [self._ride(line, a[1], b[1])
+                                                            for a, b in zip(line.calls, line.calls[1:])]
             for call, (stop, *_) in enumerate(line.calls):
                 self.at[stop].append((index, call))
         self.size = node
+        self.by_id = {line.id: line for line in lines}
         self.line_at = [None] * len(stops) + [(index, call) for index, line in enumerate(lines)
                                               for call in range(len(line.calls))]
 
@@ -168,6 +181,8 @@ class Transit:
 
     def every(self, line, part):
         """Seconds between two of a line."""
+        if line.table:
+            return line.table.every
         own = self.times["lines"].get(line.ref if line.kind == "bus" else line.name, {}).get("every")
         if isinstance(own, dict):
             return own.get(part, own.get("day", 15)) * 60
@@ -176,17 +191,26 @@ class Transit:
         usual = own or line.every or self.times["bus"]["every"].get(line.sort, 15)
         return usual * self.times["bus"]["rarer"][part] * 60
 
+    def _pace(self, line, part):
+        """How much longer its rides take with the traffic of that part of the day. A timetable has it in it."""
+        return self.times["bus"]["slower"][part] if line.kind == "bus" and not line.table else 1
+
     def runs(self, line, moment):
-        """Whether it goes at a time. A line that closes at 00:30 is open into the next day."""
+        """Whether it goes at a time."""
+        if line.table:
+            return line.table.runs(moment)
         here = moment.astimezone(days.TBILISI)
+        return _open(self._hours(line, here.date()), here.hour * 60 + here.minute)
+
+    def _hours(self, line, day):
+        """The minutes of the day it goes between, or None when it doesn't. One that closes at 00:30 is open into the
+        next day."""
+        if "Sa,Su" in line.hours and days.kind(day) == "working":
+            return None
         own = self.times["lines"].get(line.ref if line.kind == "bus" else line.name, {})
         usual = self.times[line.kind]
-        if "Sa,Su" in line.hours and days.kind(here.date()) == "working":
-            return False
         opens, closes = clock(own.get("opens", usual["opens"])), clock(own.get("closes", usual["closes"]))
-        closes += 24 * 60 * (closes <= opens)
-        now = here.hour * 60 + here.minute
-        return opens <= now < closes or now + 24 * 60 < closes
+        return opens, closes + 24 * 60 * (closes <= opens)
 
     # --- the map
 
@@ -233,15 +257,9 @@ class Transit:
 
     # --- the search
 
-    def _search(self, ends, slots, part, banned, fixed=False, starts=None):
-        """Backwards from the destination: the quickest finish from every (node, stops done).
-
-        ends: {stop: seconds on foot to the destination}. slots: for each stop asked for, (places, seconds spent there).
-        banned: lines not to use. starts: {stop: seconds on foot from the origin}; with them the search ends at the
-        origin. Gives (rest, onward, places): seconds left and the state after, by state."""
-        lines, links, line_at, size = self.lines, self.links, self.line_at, self.size
-        slower = self.times["bus"]["slower"][part]
-        waits = [self.every(line, part) / 2 + NUISANCE for line in lines]
+    def _errands(self, slots):
+        """The places worth looking at for the stops asked for: ([(slot, place)], [(stop, seconds on foot)] around each,
+        {stop: [(number of the place, seconds, slot)]}). slots: for each, (places, seconds spent there)."""
         places, around, by_stop = [], [], defaultdict(list)
         for slot, (found, _) in enumerate(slots):
             close = defaultdict(list)
@@ -259,8 +277,119 @@ class Transit:
                         around.append([])
                     around[number].append((stop, seconds))
                     by_stop[stop].append((number, seconds, slot))
-        origin = size + len(places)
-        width, full = origin + 1, (1 << len(slots)) - 1
+        return places, around, by_stop
+
+    def _by_clock(self, starts, ends, slots, part, banned, fixed, moment, back=False):
+        """The trip that's there soonest when it starts at a moment. With `back`, the one that can start last to be
+        there by it: the same search from the other end, with the clock running backwards.
+
+        starts, ends: {stop: seconds on foot} from the origin and to the destination. slots: for each stop asked for,
+        (places, seconds spent there). banned: lines not to use. Gives (the nodes it goes through, places, when it
+        starts), or None.
+
+        Who gets somewhere first isn't always best off: one with fewer changes behind them may catch the same bus from
+        there. So a node is gone on from once for each smaller number of rides. One bus can often be caught at several
+        stops, and left at several: with the same time and rides, the less walking the better."""
+        lines, links, line_at, size = self.lines, self.links, self.line_at, self.size
+        places, around, by_stop = self._errands(slots)
+        width, full = size + len(places), (1 << len(slots)) - 1
+        base, sign = moment.timestamp(), -1 if back else 1
+        here = moment.astimezone(days.TBILISI)
+        midnight = base - here.hour * 3600 - here.minute * 60 - here.second
+        tables = {i: line.table.around(moment) for i, line in enumerate(lines) if line.table}
+        hours = [None if line.table else self._hours(line, here.date()) for line in lines]
+        waits = [self.every(line, part) / 2 for line in lines]
+        paces = [self._pace(line, part) for line in lines]
+        first, goal = (ends, starts) if back else (starts, ends)
+        labels, queue = [], []  # labels: (state, the label before it, which bus of the timetable it's on)
+        fewest, soonest = {}, {}
+        best, last, whole = (math.inf, 0), None, 0
+
+        def reach(state, spent, rides, feet, before, bus=None):
+            if (spent, feet) < soonest.get((state, rides), (LONGEST, 0)) and rides < fewest.get(state, math.inf):
+                soonest[state, rides] = spent, feet
+                heapq.heappush(queue, (spent, rides, feet, len(labels)))
+                labels.append((state, before, bus))
+
+        def goes(index, at):
+            return _open(hours[index], int((at - midnight) // 60) % (24 * 60))
+
+        for stop, seconds in first.items():
+            reach(stop, seconds, 0, seconds, None)
+        while queue:
+            spent, rides, feet, number = heapq.heappop(queue)
+            if spent > best[0]:
+                break
+            state, _, bus = labels[number]
+            if rides >= fewest.get(state, math.inf):
+                continue
+            fewest[state] = rides
+            done, node = divmod(state, width)
+            so_far = done * width
+            if node >= size:
+                for stop, walk in around[node - size]:
+                    reach(so_far + stop, spent + walk, rides, feet + walk, number)
+                continue
+            if on_board := line_at[node]:
+                index, call = on_board
+                line, table, after = lines[index], tables.get(index), call + sign
+                if 0 <= after < len(line.calls):
+                    there = (table[after][bus] - base) * sign if table else \
+                        spent + line.ride[min(call, after)] * paces[index]
+                    reach(state + sign, there, rides, feet, number, bus)
+                stop, _, on_ok, off_ok = line.calls[call]
+                if not back and off_ok:
+                    reach(so_far + stop, spent, rides, feet, number)
+                elif back and on_ok and (table or goes(index, base - spent)):
+                    reach(so_far + stop, spent + (EARLY if table else waits[index]), rides, feet, number)
+                continue
+            if done == full and node in goal:
+                there = spent + goal[node]
+                if (there + NUISANCE * rides, feet + goal[node]) < best:
+                    best, last, whole = (there + NUISANCE * rides, feet + goal[node]), number, there
+            for index, call in self.at.get(node, ()):
+                line, table = lines[index], tables.get(index)
+                end = 0 if back else len(line.calls) - 1
+                if index in banned or call == end or not line.calls[call][3 if back else 2]:
+                    continue
+                board, bus = so_far + line.first + call, None
+                if table and back:
+                    bus = bisect_right(table[call], base - spent) - 1
+                    if bus >= 0:
+                        reach(board, base - table[call][bus], rides + 1, feet, number, bus)
+                elif table:
+                    bus = bisect_left(table[call], base + spent + EARLY)
+                    if bus < len(table[call]):
+                        reach(board, table[call][bus] - base, rides + 1, feet, number, bus)
+                elif back:
+                    reach(board, spent, rides + 1, feet, number)
+                elif goes(index, base + spent + waits[index]):
+                    reach(board, spent + waits[index], rides + 1, feet, number)
+            for stop, walk in links[node]:
+                reach(so_far + stop, spent + walk, rides, feet + walk, number)
+            for place, walk, slot in by_stop.get(node, ()):
+                # In a fixed order: only when all before it are done, or all after it when going back.
+                ready = done == (full & ~((2 << slot) - 1) if back else (1 << slot) - 1)
+                if not done >> slot & 1 and (ready or not fixed):
+                    reach((done | 1 << slot) * width + size + place, spent + walk + slots[slot][1], rides, feet + walk,
+                          number)
+        if last is None or whole >= LONGEST:
+            return None
+        nodes = []
+        while last is not None:
+            state, last, _ = labels[last]
+            nodes.append(state % width)
+        return nodes if back else nodes[::-1], places, moment - timedelta(seconds=whole) if back else moment
+
+    def _search(self, ends, slots, part, banned, fixed=False):
+        """Backwards from the destination, by usual waits: the quickest finish from every (node, stops done).
+
+        Gives (rest, onward, places): seconds left and the state after, by state."""
+        lines, links, line_at, size = self.lines, self.links, self.line_at, self.size
+        waits = [self.every(line, part) / 2 + NUISANCE for line in lines]
+        paces = [self._pace(line, part) for line in lines]
+        places, around, by_stop = self._errands(slots)
+        width, full = size + len(places), (1 << len(slots)) - 1
         rest, onward = [math.inf] * (width << len(slots)), {}
         queue = []
 
@@ -278,8 +407,6 @@ class Transit:
                 continue
             done, node = divmod(state, width)
             base = done * width
-            if node == origin:
-                break
             if node >= size:  # at a place, its stop done: it was walked to from around it, with that stop still to do
                 number = node - size
                 slot, _ = places[number]
@@ -292,8 +419,7 @@ class Transit:
             if on_board:
                 index, call = on_board
                 if call:
-                    ride = lines[index].ride[call - 1]
-                    reach(state - 1, seconds + (ride * slower if lines[index].kind == "bus" else ride), state)
+                    reach(state - 1, seconds + lines[index].ride[call - 1] * paces[index], state)
                 stop, _, on_ok, _ = lines[index].calls[call]
                 if on_ok:
                     reach(base + stop, seconds + waits[index], state)
@@ -307,18 +433,11 @@ class Transit:
                 # Leaving the place for this stop. In a fixed order, the last one done is the last there is.
                 if done >> slot & 1 and (not fixed or done >> slot == 1):
                     reach(base + size + number, seconds + walk, state)
-            if starts and not done and node in starts:
-                reach(origin, seconds + starts[node], state)
         return rest, onward, places, width
 
-    def _legs(self, state, onward, places, width, part, slots, first=None):
-        """The legs from a state to the last stop, as (kind, from node, to node, ...) made into Leg."""
-        path = [state]
-        while onward.get(path[-1]) is not None:
-            path.append(onward[path[-1]])
-        nodes = [state % width for state in path]
+    def _legs(self, nodes, places, part, slots):
+        """The legs of a path from its first stop to its last, with usual waits."""
         legs, i = [], 0
-        slower = self.times["bus"]["slower"][part]
 
         def spot(node):
             return places[node - self.size][1] if node >= self.size else self.points[node]
@@ -333,8 +452,8 @@ class Transit:
                     j += 1
                 end = self.line_at[nodes[j]][1]
                 line = self.lines[index]
-                ride = sum(line.ride[start:end]) * (slower if line.kind == "bus" else 1)
-                shared = self._sharing(index, start, end, ride, slower, part)
+                ride = sum(line.ride[start:end]) * self._pace(line, part)
+                shared = self._sharing(index, start, end, ride, part)
                 wait = 1 / sum(1 / self.every(one, part) for one in shared) / 2
                 names = tuple(dict.fromkeys(one.shown for one in shared))
                 here, there = self.points[line.calls[start][0]], self.points[line.calls[end][0]]
@@ -364,21 +483,62 @@ class Transit:
         a, b = (Point(lat=p.lat, lng=p.lng, name=p.name) for p in (a, b))
         return Leg("walk", away * WINDING / PACE, a, b)
 
-    def _sharing(self, index, start, end, ride, slower, part):
-        """The lines that would do as well on the same stretch: whichever comes first is taken."""
+    def _sharing(self, index, start, end, ride, part):
+        """The lines that would do as well on the same stretch: whichever comes first is taken. Not where it's known
+        which that is."""
         line = self.lines[index]
+        if line.table:
+            return [line]
         on, off = line.calls[start][0], line.calls[end][0]
         found = [line]
         for other, call in self.at[on]:
             one = self.lines[other]
-            if other == index or one.kind != line.kind or not one.calls[call][2]:
+            if other == index or one.kind != line.kind or one.table or not one.calls[call][2]:
                 continue
             for last in range(call + 1, len(one.calls)):
                 if one.calls[last][0] == off and one.calls[last][3]:
-                    if sum(one.ride[call:last]) * (slower if one.kind == "bus" else 1) <= ride * SAME_LINES:
+                    if sum(one.ride[call:last]) * self._pace(one, part) <= ride * SAME_LINES:
                         found.append(one)
                     break
         return found
+
+    def _timed(self, legs, starts):
+        """The legs with the buses that really come, for a trip that starts at a moment. None when one doesn't any
+        more."""
+        legs, at = list(legs), starts.timestamp()
+        for i, leg in enumerate(legs):
+            line = self.by_id[leg.ride[0]] if leg.ride else None
+            if line and line.table:  # what's before it is always its wait
+                at -= legs[i - 1].seconds
+                _, start, end = leg.ride
+                times = line.table.around(starts)
+                bus = bisect_left(times[start], at + EARLY - 1)
+                if bus == len(times[start]) or times[start][bus] - at > LONGEST:
+                    return None
+                leaves = times[start][bus]
+                legs[i - 1] = replace(legs[i - 1], seconds=leaves - at)
+                leg = legs[i] = replace(leg, seconds=times[end][bus] - leaves,
+                                        leaves=datetime.fromtimestamp(leaves, days.TBILISI))
+                at = leaves
+            at += leg.seconds
+        return tuple(legs)
+
+    def _on_time(self, way, query, now):
+        """A way made with usual waits, with the real ones where there's a timetable. None when it can't be gone."""
+        if not query.arrive_by:
+            starts = query.depart_at or now
+            legs = self._timed(way.legs, starts)
+            return legs and replace(way, legs=legs, starts=starts)
+        starts = query.arrive_by - timedelta(seconds=way.seconds)
+        while starts > query.arrive_by - timedelta(seconds=LONGEST):
+            legs = self._timed(way.legs, starts)
+            late = timedelta(minutes=5)
+            if legs:
+                late = starts + timedelta(seconds=sum(leg.seconds for leg in legs)) - query.arrive_by
+            if late <= timedelta(seconds=1):
+                return replace(way, legs=legs, starts=starts)
+            starts -= max(late, timedelta(minutes=1))  # an earlier bus, then
+        return None
 
     # --- what's asked
 
@@ -391,12 +551,17 @@ class Transit:
         ends = self._walks(query.destination, engine.walk)
         found = []
         if "transit" in query.modes and (walk := self._on_foot(query, engine)):
-            found.append(walk)
-        if "transit" in query.modes and ends:
-            found += self._transit(query, slots, engine, ends, part, now)
+            found.append(self._on_time(walk, query, now))
+        if "transit" in query.modes and ends and (starts := self._walks(query.origin, engine.walk)):
+            found += self._transit(query, slots, engine, starts, ends, part, now)
         if "park_ride" in query.modes and ends:
             found += self._park_ride(query, slots, engine, ends, part, now, provider)
-        return sorted(found, key=lambda way: way.seconds)
+        return sorted(found, key=lambda way: self._takes(way, query))
+
+    @staticmethod
+    def _takes(way, query):
+        """Seconds from leaving to when it's to be there, or to when it is."""
+        return (query.arrive_by - way.starts).total_seconds() if query.arrive_by else way.seconds
 
     def _on_foot(self, query, engine):
         if query.stops:
@@ -406,32 +571,25 @@ class Transit:
             return None
         return Way("walk", (Leg("walk", seconds, query.origin, query.destination),))
 
-    def _transit(self, query, slots, engine, ends, part, now):
-        starts = self._walks(query.origin, engine.walk)
-        closed = self._closed(query.depart_at or (query.arrive_by - timedelta(minutes=30) if query.arrive_by else now))
+    def _transit(self, query, slots, engine, starts, ends, part, now):
         found, avoid = [], set()
-        for _ in range(6):  # a try can turn out to need a line that has stopped by then
-            rest, onward, places, width = self._search(ends, slots, part, closed | avoid, query.order == "fixed", starts)
-            origin = self.size + len(places)
-            if rest[origin] == math.inf:
+        while len(found) < SHOWN - 1:
+            best = self._by_clock(starts, ends, slots, part, avoid, query.order == "fixed",
+                                  query.arrive_by or query.depart_at or now, back=bool(query.arrive_by))
+            if not best:
                 break
-            first = onward[origin]
-            legs = self._legs(first, onward, places, width, part, slots)
-            at = self.points[first % width]
-            last = legs[-1].end if legs else at
-            stop = self._stop_at(last, ends)
-            legs = tidy([Leg("walk", starts[first % width], query.origin, at), *legs,
-                         Leg("walk", ends[stop], self.points[stop], query.destination)])
-            way = Way("transit", tuple(legs))
-            if late := self._too_late(way, query, now):
-                closed |= late
-                continue
+            nodes, places, moment = best
+            legs = self._timed(tidy([Leg("walk", starts[nodes[0]], query.origin, self.points[nodes[0]]),
+                                     *self._legs(nodes, places, part, slots),
+                                     Leg("walk", ends[nodes[-1]], self.points[nodes[-1]], query.destination)]), moment)
+            if not legs:
+                break
+            way = Way("transit", legs, starts=moment)
+            if not found or self._takes(way, query) <= self._takes(found[0], query) * 1.5 + 300:
+                found.append(way)
+            else:
+                break
             if not way.rides:  # the stops can be walked to: that's a way too, and there's no line to avoid
-                found.append(way)
-                break
-            if not found or way.seconds <= found[0].seconds * 1.5 + 300:
-                found.append(way)
-            if len(found) == SHOWN - 1:
                 break
             # Another choice: without the line that does most of this one.
             longest = max((leg for leg in way.legs if leg.ride), key=lambda leg: leg.seconds)
@@ -445,15 +603,14 @@ class Transit:
     def _closed(self, moment):
         return {i for i, line in enumerate(self.lines) if not self.runs(line, moment)}
 
-    def _too_late(self, way, query, now):
-        """The lines of a way that don't go any more, or yet, when it gets to them."""
-        at = query.arrive_by - timedelta(seconds=way.seconds) if query.arrive_by else query.depart_at or now
-        late = set()
+    def _too_late(self, way):
+        """Whether a line of a way doesn't go any more, or yet, when it gets to it."""
+        at = way.starts
         for leg in way.legs:
-            if leg.ride:
-                late |= {i for i, line in enumerate(self.lines) if line.id == leg.ride[0] and not self.runs(line, at)}
+            if leg.ride and not leg.leaves and not self.runs(self.by_id[leg.ride[0]], at):
+                return True
             at += timedelta(seconds=leg.seconds)
-        return late
+        return False
 
     # --- by car to a station
 
@@ -512,17 +669,19 @@ class Transit:
             platform = self.points[self.number[self.stops[door][6]]]
             way = Way("park_ride", tuple([*by_car, Leg("park", PARKING_SECONDS, self.points[door], self.points[door]),
                                           Leg("walk", down, self.points[door], platform), *legs]), live)
-            if not self._too_late(way, query, now):
+            way = self._on_time(way, query, now)
+            if way and not self._too_late(way):
                 found.append(way)
         return found[:SHOWN]
 
     def _ride_from(self, state, onward, places, width, part, slots, ends, query):
         """From getting on (a state on board) to the destination."""
         index, call = self.line_at[state % width]
-        stop = self.lines[index].calls[call][0]
-        start = -1  # a state of its own, before the first: standing on the platform
-        legs = self._legs(start, {start: state, **_chain(state, onward)}, places, _Platform(width, start, stop), part,
-                          slots)
+        nodes = [self.lines[index].calls[call][0]]  # standing on the platform
+        while state is not None:
+            nodes.append(state % width)
+            state = onward.get(state)
+        legs = self._legs(nodes, places, part, slots)
         last = self._stop_at(legs[-1].end, ends)
         return tidy([*legs, Leg("walk", ends[last], self.points[last], query.destination)])
 
@@ -613,9 +772,8 @@ class Transit:
         straight = [(leg.start.lng, leg.start.lat), (leg.end.lng, leg.end.lat)]
         if leg.ride:
             id, start, end = leg.ride
-            line = next(line for line in self.lines if line.id == id)
-            shape = self.shapes(id)
-            return cut(shape, line.calls[start][1], line.calls[end][1]) if shape else straight
+            line, shape = self.by_id.get(id), self.shapes(id)
+            return cut(shape, line.calls[start][1], line.calls[end][1]) if line and shape else straight
         if leg.kind in ("walk", "drive") and leg.start != leg.end:
             try:
                 route = engine.route([leg.start, leg.end], on_foot=leg.kind == "walk")
@@ -625,23 +783,9 @@ class Transit:
         return []
 
 
-class _Platform(int):
-    """The width of the search's states, for a path that starts with one of its own (-1)."""
-
-    def __new__(cls, width, start, stop):
-        one = super().__new__(cls, width)
-        one.start, one.stop = start, stop
-        return one
-
-    def __rmod__(self, state):
-        return self.stop if state == self.start else state % int(self)
-
-
-def _chain(state, onward):
-    path = {}
-    while (after := onward.get(state)) is not None:
-        path[state] = state = after
-    return path
+def _open(hours, minute):
+    """Whether a minute of the day is within hours that can run past midnight."""
+    return hours is not None and (hours[0] <= minute < hours[1] or minute + 24 * 60 < hours[1])
 
 
 def tidy(legs):

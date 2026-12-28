@@ -118,20 +118,21 @@ def told_as(query, found, now):
             "minutes": round(one.seconds / 60),
             "drive_minutes": round(one.spent("drive") / 60),
             "walk_minutes": round(one.spent("walk") / 60),
-            # Metro and bus times are estimates always: there's no timetable to go by.
-            "estimated": bool(one.rides),
+            # Only Rustavi's buses have a timetable. The rest go by how often they run.
+            "estimated": any(leg.ride and not leg.leaves for leg in one.legs),
             "traffic": None if one.kind != "park_ride" else "none" if not one.live
             else "predicted" if query.arrive_by else "live",
-            **between(one.seconds),
+            **between(one.seconds, one.starts),
             "legs": [{"kind": leg.kind, "minutes": round(leg.seconds / 60), "from": leg.start.name, "to": leg.end.name,
-                      "lines": list(leg.lines), "towards": leg.towards, "stops": leg.stops} for leg in one.legs],
+                      "lines": list(leg.lines), "towards": leg.towards, "stops": leg.stops,
+                      "leave_at": leg.leaves and leg.leaves.isoformat(timespec="minutes")} for leg in one.legs],
             "stops": [stop(leg.place) for leg in one.legs if leg.place],
             "map": way_link(query, one),
         }
 
-    def between(seconds):
+    def between(seconds, leave=None):
         whole = timedelta(seconds=seconds)
-        leave = query.arrive_by - whole if query.arrive_by else query.depart_at or now
+        leave = leave or (query.arrive_by - whole if query.arrive_by else query.depart_at or now)
         return {"leave_at": leave.astimezone(ask.TBILISI).isoformat(timespec="minutes"),
                 "arrive_at": (leave + whole).astimezone(ask.TBILISI).isoformat(timespec="minutes")}
 

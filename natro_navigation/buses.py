@@ -136,6 +136,7 @@ class Buses:
         self.path = Path(path or os.environ.get("NATRO_NAVIGATION_BUSES") or DEFAULT_PATH)
         self.shared, self.seen = Shared(clock), {}
         self.history = None  # a bus_history.BusHistory, which is told of every look
+        self.changed = None  # see follow()
         self.guide = Guide()
         if self.path.exists():
             try:
@@ -159,6 +160,7 @@ class Buses:
                 try:
                     self.refresh(pause=stop.wait)
                     fails = 0
+                    self._tell()
                 except Unavailable as e:
                     fails += 1
                     after = self.clock() + 6 * rest(fails)
@@ -168,6 +170,18 @@ class Buses:
                     after = self.clock() + BROKEN_AGAIN
                     print(f"The bus timetables weren't fetched: {type(e).__name__}", flush=True)
             stop.wait(60)
+
+    def follow(self, changed):
+        """Calls changed(guide) now, and again after each night's fetch."""
+        self.changed = changed
+        self._tell()
+
+    def _tell(self):
+        try:
+            if self.changed:
+                self.changed(self.guide)
+        except Exception as e:  # whoever goes by the guide goes on with what they had
+            print(f"Trips don't have the new bus timetables: {type(e).__name__}", flush=True)
 
     def _night(self):
         """When the guide should last have been fetched, in seconds since 1970."""

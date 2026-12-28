@@ -239,6 +239,7 @@ function quicker(way) {
 }
 
 /* Every way there in one shape, by how one goes */
+const EARLY = 3;  // minutes to be at a stop before a bus with a timetable, as transit.py has it
 function compared({ options, ways: others }) {
   const found = { car: [], park_ride: [], transit: [] };
   found.car = options.map(option => {
@@ -253,9 +254,11 @@ function compared({ options, ways: others }) {
     if (parked) facts.push(`${way.drive_minutes} min driving`);
     if (way.walk_minutes) facts.push(`${way.walk_minutes} min on foot`);
     if (rides.length > 1) facts.push(`${rides.length - 1} change${rides.length > 2 ? "s" : ""}`);
-    if (way.estimated) facts.push("times are estimates");
+    const known = rides.filter(leg => leg.leave_at), first = way.legs.findIndex(leg => leg.kind !== "walk"), spare = way.legs[first + 1]?.leave_at ? Math.floor(way.legs[first].seconds / 60) - EARLY : 0;
+    if (known.length) facts.push(known.length < rides.length ? "Rustavi's buses by their timetable, the rest estimated" : "by the city's timetable");
+    else if (way.estimated) facts.push("times are estimates");
     const names = rides.map(leg => leg.kind === "bus" ? `bus ${either(leg.lines, 2)}` : "metro").filter((one, i, all) => one !== all[i - 1]).join(", then ");
-    found[way.kind === "park_ride" ? "park_ride" : "transit"].push({ ...way, minutes: sum(way.legs.map(leg => leg.seconds)) / 60, stay: 0, facts, late: null,
+    found[way.kind === "park_ride" ? "park_ride" : "transit"].push({ ...way, minutes: sum(way.legs.map(leg => leg.seconds)) / 60, stay: 0, facts, late: null, spare: spare >= 3 ? moved(way.leave_at, spare) : null,
       title: parked ? `Park at ${parked.from}` : capital(names) || "Walk" });
   }
   for (const one of Object.values(found)) one.sort((a, b) => a.minutes - b.minutes);
@@ -476,6 +479,7 @@ function draw() {
   const live = answer.traffic === "live" || way.kind === "park_ride" && way.traffic === "live", now = trip.when === "now";
   if (live && now) notes.push(`Traffic as of ${clock(tbilisi(new Date(askedAt)))}. It's checked again every 5 minutes while this is open.`);
   else if (mode === "car" && !now) notes.push("Jams are only known for a trip that starts now.");
+  if (way.spare) notes.unshift(`Leaving at ${clock(way.spare)} catches the same bus.`);
   const offered = offer && h("div", { class: "offer", role: "status" }, h("p", {}, offer.words), h("button", { type: "button", class: "text", onclick: () => { const { does } = offer; offer = null; does(); } }, "Take it"),
     h("button", { type: "button", class: "plain-icon small", "aria-label": "Not now", onclick: () => { known = offer.by; offer = null; redraw("trip"); } }, icon("close", 16)));
   const result = h("div", { class: "result" }, h("div", {}, h("strong", {}, long(way.minutes)), h("span", { class: "times" }, `${clock(way.leave_at)} to ${clock(way.arrive_at)}`)),

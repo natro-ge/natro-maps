@@ -106,13 +106,15 @@ def words(query, answer):
 def way_words(ways):
     for way in ways:
         name = {"transit": "Metro and bus", "park_ride": "Park and ride", "walk": "On foot"}[way.kind]
-        yield f"{name}: {minutes(way.seconds)}" + (", estimated" if way.rides else "")
+        guessed = any(leg.ride and not leg.leaves for leg in way.legs)
+        yield f"{name}: {minutes(way.seconds)}, leaving at {way.starts:%H:%M}" + (", estimated" if guessed else "")
         for leg in way.legs:
             line = "/".join(leg.lines[:4])
             yield "   " + {"walk": f"walk {minutes(leg.seconds)} to {leg.end.name}",
                            "wait": f"wait about {minutes(leg.seconds)} for {line}",
                            "metro": f"{line} towards {leg.towards}, {minutes(leg.seconds)} to {leg.end.name}",
-                           "bus": f"bus {line}, {minutes(leg.seconds)} to {leg.end.name}",
+                           "bus": f"bus {line}{f' at {leg.leaves:%H:%M}' if leg.leaves else ''}, {minutes(leg.seconds)} "
+                                  f"to {leg.end.name}",
                            "drive": f"drive {minutes(leg.seconds)} to {leg.end.name}",
                            "park": f"park, {minutes(leg.seconds)}",
                            "stop": f"{leg.end.name}, {minutes(leg.seconds)}"}[leg.kind]

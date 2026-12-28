@@ -16,6 +16,7 @@ import uvicorn
 from natro_navigation import connect, web
 from natro_navigation.access import PORT as access_port, Access
 from natro_navigation.bus_history import BusHistory
+from natro_navigation.bus_times import joined
 from natro_navigation.buses import Buses
 from natro_navigation.cli import load_env
 from natro_navigation.engine import Valhalla
@@ -55,6 +56,11 @@ def main():
     saved, buses = Saved(), Buses.from_env()
     if passes := BusHistory.from_env(buses):
         buses.history = passes
+    if buses and transit:
+        def with_times(guide):
+            """Trips go by Rustavi's own lines and timetable, as they are now."""
+            planner.transit = drawing.transit = joined(transit, guide)
+        buses.follow(with_times)
     apps = [(web.create(*parts, saved=saved, buses=buses), page)]
     if access:
         apps.append((web.create(*parts, access, os.environ.get("NATRO_NAVIGATION_OWNTRACKS"), saved,

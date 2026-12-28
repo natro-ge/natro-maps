@@ -49,9 +49,9 @@ The answer:
 | `ways[]` | The other modes, quickest first |
 | `.kind` | `transit`, `park_ride` or `walk` |
 | `.minutes` | Door to door, stays included. `.drive_minutes` and `.walk_minutes` are parts of it |
-| `.estimated` | `true`: metro and bus times go by how often lines run, as there's no timetable |
+| `.estimated` | `true`: some of it goes by how often lines run, as only Rustavi's buses have a timetable |
 | `.traffic` | For `park_ride`, as above; otherwise null |
-| `.legs[]` | `kind` (`walk`, `wait`, `metro`, `bus`, `drive`, `park`, `stop`), `minutes`, `from`, `to`, `lines` (any of them will do), `towards`, `stops` (how many) |
+| `.legs[]` | `kind` (`walk`, `wait`, `metro`, `bus`, `drive`, `park`, `stop`), `minutes`, `from`, `to`, `lines` (any of them will do), `towards`, `stops` (how many), `leave_at` (when that very bus leaves, by Rustavi's timetable; otherwise null) |
 | `.leave_at`, `.arrive_at`, `.stops[]`, `.map` | As for `options` |
 
 ## Commutes

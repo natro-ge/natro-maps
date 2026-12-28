@@ -52,7 +52,9 @@ It says how many of the timetable's passes were seen each day, and how long nobo
 
 ## Metro and bus times in trips
 
-The trip planner doesn't use Rustavi's timetable yet, and Tbilisi has no official one. So a trip's times are estimates from how often lines run: [natro_navigation/timetable.json](natro_navigation/timetable.json). Put the real times of the lines you use under `lines`, by number, and restart:
+Rustavi's buses go by the city's own timetable, with its lines, stops and riding times: a trip says which bus to take and when it leaves, and has you at the stop 3 minutes before. The timetable doesn't allow for traffic. Without `RUSTAVI_BUS_KEY` they're estimates like the rest.
+
+Tbilisi has no official timetable. So times by its metro and buses are estimates from how often lines run: [natro_navigation/timetable.json](natro_navigation/timetable.json). Put the real times of the lines you use under `lines`, by number, and restart:
 
     "lines": {"337": {"every": 15, "opens": "06:00", "closes": "23:55"}}
 

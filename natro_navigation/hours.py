@@ -153,8 +153,7 @@ class Shut:
 
     def times_on(self, way):
         """The same for a trip by metro and bus (transit.Way)."""
-        at = self.query.arrive_by - timedelta(seconds=way.seconds) if self.query.arrive_by else self.start
-        found = []
+        at, found = way.starts, []
         for leg in way.legs:
             after = at + timedelta(seconds=leg.seconds)
             if leg.place:

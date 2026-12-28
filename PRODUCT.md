@@ -43,7 +43,7 @@ Limits:
 - Mapbox knows two roads at most here, and names a stretch by its first metres. More roads, and the street of every piece, come from our own map engine.
 - Mapbox's Raster Tiles API answers 429 for this account. Satellite works through its Static Tiles API (512 px tiles of `satellite-v9`), free up to 200,000 tiles a month.
 - Places are OpenStreetMap's: no photos, reviews or ratings, and about a quarter of shops have opening hours. Google's can't be shown on another company's map.
-- In trips, metro and bus times are estimates. Tbilisi has no timetable to go by. Rustavi has one, and the bus pages use it, but the trip planner doesn't yet.
+- In trips, the metro's and Tbilisi's bus times are estimates, as there's no timetable to go by. Rustavi's buses go by the city's (since 2026-12-28), which doesn't allow for traffic: a bus can come some minutes early or late.
 - Rustavi's bus data comes from the city's bus server, which nobody has described or promised. Its key and shape may change without notice. It has no data for lines 10 and 10ა.
 - How late a bus is isn't shown: the server's own scheduled minutes were off by an hour or more for some buses.
 - A bus on the map is about 10 seconds behind (30 with all of them on), and never ahead of what's known. The server gives no time with a place, so a stuck GPS looks like a parked bus: the page only says how long it hasn't moved.

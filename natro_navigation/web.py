@@ -7,7 +7,7 @@ Mapbox's times are shown and forgotten here too: answers are marked not to be ke
 import mimetypes
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
-from functools import cache
+from functools import lru_cache
 from pathlib import Path
 
 from fastapi import FastAPI, Request
@@ -184,15 +184,15 @@ def create(planner, reader=None, map_token=None, watch=None, history=None, owner
             raise TrafficError("No road starts there. Pick a spot nearer to one.")
         return {"reach": [{"minutes": round(minutes), "area": found[minutes]} for minutes in sorted(found, reverse=True)]}
 
-    @cache
-    def network():
-        return planner.transit.network()
+    @lru_cache(1)
+    def network(transit):
+        return transit.network()
 
     @app.get("/api/lines")
     def lines():
         if not planner.transit:
             raise Unavailable("The metro and bus network isn't built yet: run scripts/build_transit.py.")
-        return network()
+        return network(planner.transit)
 
     @app.post("/api/read")
     def read(said: Said, request: Request):

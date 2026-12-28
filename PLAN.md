@@ -7,8 +7,8 @@
 Still open:
 - **How good Mapbox is here.** It has live traffic and sees the morning peak (checked late on 2026-12-25 and in the peak on Monday 2026-12-28). Not yet compared with Google Maps or your own drives.
 - **On a real phone:** recording a drive from the page and from OwnTracks has been tried only with made-up GPS.
-- **Metro and bus times in trips are estimates.** The real intervals of the lines you use go into `natro_navigation/timetable.json`.
-- **Rustavi's buses.** The guide and the live buses are built and on the VPS (2026-12-28). Since the same day the VPS also collects when each bus passes each stop (`bus_history.py`). Next: trips by the real timetable, then what can be built on 3 or 4 weeks of that history (last-bus warnings, usual delays, slow streets). There's no written word on how much one may ask the city's server, and its key is the public website's: ask the city for both.
+- **The metro's and Tbilisi's bus times in trips are estimates.** The real intervals of the lines you use go into `natro_navigation/timetable.json`.
+- **Rustavi's buses.** The guide and the live buses are built and on the VPS (2026-12-28). Since the same day the VPS also collects when each bus passes each stop (`bus_history.py`). Trips go by the real timetable too (`bus_times.py`). Next: what can be built on 3 or 4 weeks of that history (last-bus warnings, usual delays, slow streets). There's no written word on how much one may ask the city's server, and its key is the public website's: ask the city for both.
 - **Natro's history.** She keeps her replies, so a spoken "45 minutes" from Mapbox is kept there. The tool's own result isn't logged, and heads-ups have no times in them. Decide before friends use it.
 - **City-wide jams from buses** stay off until Tbilisi Transport Company agrees. Nobody has asked them yet.
 
@@ -94,9 +94,10 @@ Turn-by-turn driving is handed to Google Maps by link, as Natro does now. Mapbox
 | `natro_navigation/live.py` | Provider interface and Mapbox. Results have no save path |
 | `natro_navigation/roads.py` | A drive up close: its jams, its streets in English, and up to three different roads for it |
 | `natro_navigation/places.py` | OSM places and house numbers, Georgian and English names; metro stops use entrances, not station centres |
-| `natro_navigation/transit.py` | Metro, bus and walking search over a network built from OSM |
+| `natro_navigation/transit.py` | Metro, bus and walking search over a network built from OSM: by the clock, and by usual waits for park and ride |
 | `natro_navigation/timetable.json`, `days.py` | How often lines run; working days, holidays and hours |
 | `natro_navigation/buses.py`, `bus_api.py`, `track.py` | Rustavi's buses: the guide kept on disk and what's live; asking the city's server gently; where a bus is along its line |
+| `natro_navigation/bus_times.py` | Rustavi's lines and departures put into the trip network, in the place of OSM's |
 | `natro_navigation/bus_history.py` | When each bus passed each stop, kept with the day's timetable and the times nobody looked |
 | `natro_navigation/planner.py` | Car, metro and bus, and park and ride, compared |
 | `natro_navigation/watch.py`, `saved.py` | Saved commutes and heads-ups; each person's places and trips |
@@ -126,7 +127,7 @@ Turn-by-turn driving is handed to Google Maps by link, as Natro does now. Mapbox
 
 **3. Metro, walking and bus.** This completes the first version.
 - Metro: two lines, with running times and intervals entered by hand from published ones.
-- Bus: lines and stops from OSM with an assumed interval, always marked "estimated". Real intervals entered for lines you use.
+- Bus: lines and stops from OSM with an assumed interval, always marked "estimated". Real intervals entered for lines you use. Rustavi's go by the city's timetable since 2026-12-28.
 - Park-and-ride compared against driving all the way.
 
 **4. Heads-ups.** Before each saved commute, check live against typical from the same Mapbox answer. Tell you if it's at least 10 minutes worse (adjustable), with the better alternative. Events live in memory only, because live results can't be stored.
