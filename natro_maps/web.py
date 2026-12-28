@@ -97,7 +97,8 @@ def create(planner, reader=None, map_token=None, watch=None, history=None, owner
             return problem(403, "forbidden", "Only this page can ask.")
         answer = await call_next(request)
         api = request.url.path.startswith("/api/")
-        answer.headers["Cache-Control"] = "no-store" if api else "no-cache"
+        # Private: or else Cloudflare keeps the page's files, and tells browsers to keep them for four hours.
+        answer.headers["Cache-Control"] = "no-store" if api else "private, no-cache"
         answer.headers["Content-Security-Policy"] = POLICY
         answer.headers["X-Content-Type-Options"] = "nosniff"
         # Mapbox needs the origin when its token is limited to some addresses.
