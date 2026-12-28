@@ -26,7 +26,7 @@ On a server: [deploy/README.md](deploy/README.md).
 - **Commutes.** Saved trips that are checked before you leave. You hear of one only when it's at least 10 minutes worse than usual (you can change that), from Natro or on the open page.
 - **My drives.** Off until you turn it on. Records your GPS from the page, or from the OwnTracks app in the background, and shows how your roads go by day and hour.
 
-Only this computer can open it. `tailscale serve --bg 8093` passes it on to everyone on your Tailscale network, over https. There's no sign-in: Tailscale says who each person is, and each sees their own commutes and drives.
+Only this computer can open it. `tailscale serve --bg 8093` passes it on to everyone on your Tailscale network, over https (on a server: [deploy/README.md](deploy/README.md)). There's no sign-in: Tailscale says who each person is, and each sees their own commutes and drives.
 
 ## Metro and bus times
 

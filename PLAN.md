@@ -2,10 +2,12 @@
 
 ## Status (2026-12-28)
 
-**Milestones 1 to 5 are built and work on the PC.** `start.cmd` starts everything; [README.md](README.md) says how to use it. Natro's part is on her `traffic` branch, not committed.
+**Milestones 1 to 5 are built, and it runs on the VPS** since 2026-12-28, for everyone on your Tailscale network. The code is in the private repo `natro-ge/natro-navigation`. `start.cmd` still starts it all on the PC. It was called Natro Traffic until then.
 
 Still open:
-- **The VPS.** The files and steps are ready ([deploy/README.md](deploy/README.md)) and were rehearsed on Ubuntu 26.04 in a container, not on the VPS. It needs SSH access, its free memory measured, and a `claude setup-token` token for the sentence box. Until then Natro on the VPS can't use any of this.
+- **Natro on the VPS can't use it yet.** Her part is committed on her `traffic` branch. It needs merging into `dev`, deploying with six earlier commits that aren't on the VPS either, and `NATRO_NAVIGATION_TOKEN` in her `.env`.
+- **HTTPS on Tailscale** is off. Without it a phone won't give the page its location, so "Use my location" and recording from the page don't work there. OwnTracks doesn't need it.
+- **The sentence box is off on the VPS** until it has a `claude setup-token` token.
 - **How good Mapbox is here.** It has live traffic and sees the morning peak (checked late on 2026-12-25 and in the peak on Monday 2026-12-28). Not yet compared with Google Maps or your own drives.
 - **On a real phone:** recording a drive from the page and from OwnTracks has been tried only with made-up GPS.
 - **Metro and bus times are estimates.** The real intervals of the lines you use go into `natro_navigation/timetable.json`.
@@ -23,6 +25,7 @@ What building it showed:
 - A heads-up is worth sending only if it's early enough, so a commute is checked more often as the time to leave gets near, and seldom before that.
 - Learned speeds go onto a copy of the engine's tiles, always starting from the ones as built. So a drive you delete is gone from the engine after the next night too. It takes about 15 s.
 - The nightly learning needs Docker, and rights over Docker are as good as root. On the VPS it goes through one small root-owned command that can only reach the map engine (`deploy/natro-valhalla`).
+- The VPS is shared with a dozen other programs, so this one gives way to them (`deploy/`). The engine's peak was about 330 MB with five-stop trips. Trips take 1.5 to 2 s there, and about 10 s with two kinds of stop.
 
 ## Context
 

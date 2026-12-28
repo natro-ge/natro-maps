@@ -1,8 +1,8 @@
 # Putting Natro Navigation on the VPS
 
-Beside Natro, as the same user, and reached only over Tailscale. The map is built on the PC and sent: building it needs more memory than the VPS has to spare. The map engine was tried as an ordinary user with these settings on the PC; the rest of these steps haven't been run on the VPS yet.
+Beside Natro, as the same user, and reached only over Tailscale. The map is built on the PC and sent: building it needs more memory than the VPS has to spare. Installed this way on 2026-12-28.
 
-What it takes: about 180 MB for the program, 300 to 450 MB for the map engine, 400 MB of disk.
+What it takes: about 170 MB of memory for the program and 50 to 330 MB for the map engine, 1.5 GB of disk. It gives way to whatever else runs there: a small share of the processor, a limit of 600 MB and 700 MB, and stopped before the others if memory runs out.
 
 ## 1. Look first, on the VPS
 
@@ -10,6 +10,7 @@ What it takes: about 180 MB for the program, 300 to 450 MB for the map engine, 4
 free -h; df -h /        # about 700 MB of memory free is enough
 docker --version        # none: https://docs.docker.com/engine/install/ubuntu/
 ss -tlnp | grep -E '8002|8092|8093'   # nothing: the ports are free
+tailscale serve status  # nothing of another program's
 ```
 
 ## 2. Send it, from the PC (Git Bash, in this folder)
@@ -33,13 +34,13 @@ cd ~/natro-navigation && cp .env.example .env && chmod 600 .env && nano .env
 | `CLAUDE_CODE_OAUTH_TOKEN` | For the sentence box on your plan: from `claude setup-token`. Yours only: friends don't get the box unless there's an `ANTHROPIC_API_KEY` instead |
 | `NATRO_NAVIGATION_OWNER` | Your Tailscale login, so your phone counts as you. Needed when the VPS joined Tailscale with a tag |
 | `VALHALLA_USER` | What `echo "$(id -u):$(id -g)"` says |
-| `VALHALLA_MEMORY`, `VALHALLA_THREADS` | `900m` and `2` |
+| `VALHALLA_MEMORY`, `VALHALLA_THREADS` | `700m` and `2` |
 
 ## 4. Start it
 
 ```bash
 sudo docker compose --env-file .env -f deploy/compose.yaml up -d
-~/.local/bin/uv sync --no-dev
+uv sync --no-dev
 sudo install -m 755 deploy/natro-valhalla /usr/local/sbin/
 echo 'natro ALL=(root) NOPASSWD: /usr/local/sbin/natro-valhalla' | sudo tee /etc/sudoers.d/natro-valhalla
 sudo chmod 440 /etc/sudoers.d/natro-valhalla
@@ -47,18 +48,33 @@ sudo cp deploy/natro-navigation*.service deploy/natro-navigation-learn.timer /et
 sudo systemctl daemon-reload
 sudo systemctl enable --now natro-navigation natro-navigation-learn.timer
 curl -s http://127.0.0.1:8093/api/setup | head -c 80
-sudo tailscale serve --bg 8093
+sudo tailscale serve --bg --http=8093 http://127.0.0.1:8093
 ```
 
 `natro-valhalla` lets the nightly learning reach the map engine and nothing else of Docker. It counts on `VALHALLA_USER` being set: without it the engine runs as root.
 
-`tailscale serve status` gives the address. It's https, which a phone needs to give a page its location. Everyone on your Tailscale network can open it; each sees their own commutes and drives. Tailscale tells the page who they are, so never put another proxy in front of it.
+The page is then at `http://<the VPS's Tailscale name>:8093`. Not port 443: another program may have it, and `tailscale serve` would take it over for everyone on Tailscale.
+
+A phone gives its location only to an https page, so "Use my location" and recording from the page need HTTPS. Turn it on in Tailscale's admin console (DNS, then HTTPS Certificates; the machine's name then shows in a public list of certificates), then:
+
+```bash
+sudo tailscale serve --http=8093 off
+sudo tailscale serve --bg --https=8443 http://127.0.0.1:8093
+```
+
+Everyone on your Tailscale network can open it; each sees their own commutes and drives. Tailscale tells the page who they are, so never put another proxy in front of it.
 
 ## 5. Natro
 
 Put `NATRO_NAVIGATION_TOKEN` in Natro's `.env`, deploy her `traffic` branch, and restart her. Ask: "drive to Vake and drop someone at whichever metro costs me least".
 
-## 6. Recording drives
+## 6. Updating and removing
+
+`deploy/send.sh natro@<vps>`, then on the VPS `uv sync --no-dev` and `sudo systemctl restart natro-navigation`. Nothing else restarts.
+
+To take it off: `sudo systemctl disable --now natro-navigation natro-navigation-learn.timer`, `sudo docker compose --env-file .env -f deploy/compose.yaml down`, `sudo tailscale serve --http=8093 off`, then remove its files from `/etc/systemd/system`, `/etc/sudoers.d/natro-valhalla` and `/usr/local/sbin/natro-valhalla`.
+
+## 7. Recording drives
 
 Off for everyone until they turn it on under My drives. The page records while it's open with the screen on. OwnTracks records in the background: HTTP mode, with the address My drives shows. What the drives show reaches the map engine each night at about 04:10; to do it now, `sudo systemctl start natro-navigation-learn`.
 
