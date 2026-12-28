@@ -54,6 +54,25 @@ The answer:
 | `.legs[]` | `kind` (`walk`, `wait`, `metro`, `bus`, `drive`, `park`, `stop`), `minutes`, `from`, `to`, `lines` (any of them will do), `towards`, `stops` (how many), `leave_at` (when that very bus leaves, by Rustavi's timetable; otherwise null) |
 | `.leave_at`, `.arrive_at`, `.stops[]`, `.map` | As for `options` |
 
+## POST /buses
+
+Rustavi's city buses: the next ones by a place or at a stop, and where a line's buses are now. Give `near`, `line` or both.
+
+- `near`: a stop by its name, or a place as in `/route`. By a place, the nearest stop of each line and direction is told of, up to 4 within 700 m; when none is that near, the nearest one.
+- `line`: a number (`"23"`). Tbilisi's own buses aren't known here.
+
+| Field | |
+|---|---|
+| `near`, `line` | What the place and the line were taken for (or null) |
+| `stops[]` | `name`, `lat`, `lng`, `metres` (as the crow flies; null for a stop asked by name), `lines` (all that stop there), `next[]`, `first_tomorrow` (when no more come today; otherwise null) |
+| `.next[]` | `line`, `to`, `town` (when it goes to the other town; otherwise empty), `minutes`, `at`, `live` (`true`: from where the bus is; `false`: by the timetable), `last` (none after it today). Only the asked line's, when there's one |
+| `more_stops` | How many more stops have that name |
+| `directions[]` | Of the asked line, today: `to`, `town`, `first`, `last` (from its first stop), `every` (the least and most minutes between two) |
+| `buses[]` | Where the asked line's are: `to`, `town`, `next_stop` (null at the end of the line), `stops_away` (from the nearest of `stops` that it has yet to pass, or null), `standing_minutes`, `lat`, `lng`. Null instead of a list: the city's server doesn't say now |
+| `timetable_from` | The day the timetable is from, when it's an old copy; otherwise null |
+
+Stop and line names come as the city has them, some only in Georgian. How late a bus is isn't told, as the city's server is wrong about it.
+
 ## Commutes
 
 `GET /commutes`, `POST /commutes`, `DELETE /commutes/{id}`. Before each one, the traffic is checked against what's usual.
@@ -77,4 +96,4 @@ An event: `id` (only ever goes up, over a restart too), `kind` (`traffic`), `com
 
 ## When it can't
 
-`{"error", "message", "choices"}`: the message is fit to tell the person, and `choices` is what would have been taken. 400: something in the question. 401: the token. 503: the map engine or Mapbox isn't answering.
+`{"error", "message", "choices"}`: the message is fit to tell the person, and `choices` is what would have been taken. 400: something in the question. 401: the token. 503: the map engine or Mapbox isn't answering, or Rustavi's buses are switched off.

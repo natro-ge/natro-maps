@@ -7,7 +7,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 
-from natro_navigation import ask
+from natro_navigation import ask, bus_ask
 from natro_navigation.cli import maps_link, way_link
 from natro_navigation.errors import TrafficError, Unavailable
 from natro_navigation.people import OWNER
@@ -20,8 +20,9 @@ class Refused(Exception):
     pass
 
 
-def create(planner, token, watch=None, now=lambda: datetime.now(ask.TBILISI)):
-    """planner: planner.Planner. watch: watch.Watch, or None without commutes."""
+def create(planner, token, watch=None, now=lambda: datetime.now(ask.TBILISI), buses=None):
+    """planner: planner.Planner. watch: watch.Watch, or None without commutes. buses: buses.Buses, or None without its
+    key."""
     if not token:
         raise ValueError("The connector needs a token.")
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
@@ -45,6 +46,10 @@ def create(planner, token, watch=None, now=lambda: datetime.now(ask.TBILISI)):
     def route(asked: ask.Asked):
         query, moment = ask.query(planner.places, asked), now()
         return told_as(query, planner.find(query, moment), moment)
+
+    @app.post("/connect/v1/buses", dependencies=[Depends(allowed)])
+    def city_buses(asked: bus_ask.AskedBuses):
+        return bus_ask.told(buses, planner.places, asked)
 
     if watch:
         @app.get("/connect/v1/commutes", dependencies=[Depends(allowed)])

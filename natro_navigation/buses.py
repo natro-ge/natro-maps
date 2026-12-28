@@ -359,8 +359,8 @@ class Buses:
 
     # --- at a stop
 
-    def stop(self, id):
-        """The next buses at a stop: live where they are, by the timetable where not."""
+    def stop(self, id, line=None):
+        """The next buses at a stop: live where they are, by the timetable where not. line: only that one's."""
         guide = self._ready()
         if id not in guide.stops:
             raise TrafficError("That stop isn't on the city's list any more.")
@@ -369,15 +369,18 @@ class Buses:
         age = self.shared.age(kept)
         live = age is not None and age < SOON
         day, minute = self.today()
-        coming = [told for one in kept.value if (told := self._coming(one, age, minute))] if live else []
+        coming = [told for one in kept.value if (told := self._coming(one, age, minute))
+                  and line in (None, told["line"])] if live else []
         have = {(one["line"], one["pattern"]) for one in coming}
         by_table, tomorrow = {}, []
-        for line, one, number in guide.boarding(id):
+        for its, one, number in guide.boarding(id):
+            if line not in (None, its.id):
+                continue
             tomorrow += self._times(one, day + timedelta(days=1), number)[:1]
             left = [at for at in self._times(one, day, number) if at >= int(minute)]
-            key = line.id, one.id
+            key = its.id, one.id
             if left and key not in have and (key not in by_table or left[0] < by_table[key]["at"]):
-                by_table[key] = self._told(line, one, left[0] - minute, False, minute)
+                by_table[key] = self._told(its, one, left[0] - minute, False, minute)
         found = {}
         for one in sorted([*coming, *by_table.values()], key=lambda one: one["minutes"]):  # a loop may pass twice
             found.setdefault((one["line"], one["pattern"], one["live"], one["minutes"]), one)

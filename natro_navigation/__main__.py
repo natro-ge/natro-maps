@@ -66,7 +66,7 @@ def main():
         apps.append((web.create(*parts, access, os.environ.get("NATRO_NAVIGATION_OWNTRACKS"), saved,
                                 buses), access_port))
     if token := os.environ.get("NATRO_NAVIGATION_TOKEN"):
-        apps.append((connect.create(planner, token, watch), connector))
+        apps.append((connect.create(planner, token, watch, buses=buses), connector))
     else:
         print("No NATRO_NAVIGATION_TOKEN in .env: Natro can't ask.")
     stop = threading.Event()
