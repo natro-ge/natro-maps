@@ -2,7 +2,6 @@
 /* Recording drives on this phone, and how the roads go by the hour. */
 let drivesState = null, hour = null, recorder = null;
 const roadWords = road => `${road.name || "Road"}: ${road.km_h} km/h, ${road.slower >= 1.05 ? `${road.slower.toFixed(1)} times as long as empty` : "as on an empty road"}, ${road.drives} drive${road.drives === 1 ? "" : "s"}`;
-$("owntracks").textContent = `${location.origin}/api/owntracks`;
 $("legend").append(...LEVELS.map(([name], i) => make("li", {}, make("i", { className: `jam-${i}` }), name)));
 
 opened.drives = async () => {
@@ -11,6 +10,7 @@ opened.drives = async () => {
 
 function drawDrives(state) {
   drivesState = state;
+  $("owntracks").textContent = `${setup.owntracks || location.origin}/api/owntracks`;
   $("d-off").hidden = state.on;
   $("d-state").hidden = !state.on && !state.drives.length;
   $("record").hidden = !state.on;

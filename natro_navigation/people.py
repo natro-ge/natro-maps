@@ -1,5 +1,5 @@
 """Who's asking. The page only listens on this computer, so a request comes from it (the owner), or through Tailscale,
-which says who it is in a header and lets nobody else write that header."""
+which says who it is in a header and lets nobody else write that header. On its public address, access.py says."""
 import json
 import os
 import shutil
@@ -10,7 +10,7 @@ HEADER = "tailscale-user-login"
 
 
 def owners():
-    """The owner's Tailscale logins: NATRO_NAVIGATION_OWNER, else whoever this computer is signed in as."""
+    """The owner's logins (emails): NATRO_NAVIGATION_OWNER, else whoever this computer is signed in as."""
     if said := os.environ.get("NATRO_NAVIGATION_OWNER"):
         return {one.strip().lower() for one in said.split(",") if one.strip()}
     program = shutil.which("tailscale")
@@ -23,5 +23,6 @@ def owners():
 
 
 def who(request, mine=frozenset()):
-    login = request.headers.get(HEADER, "").strip().lower()
+    signed_in = getattr(request.state, "login", None)
+    login = signed_in or request.headers.get(HEADER, "").strip().lower()
     return OWNER if not login or login in mine else login

@@ -44,7 +44,7 @@ def test_the_page_and_what_it_needs():
     assert all(app.get(f"/{file}").status_code == 200 for file in ("app.js", "style.css", "fonts/noto-sans.woff2"))
     setup = app.get("/api/setup").json()
     assert setup == {"kinds": ["metro", "pharmacy"], "metro_lines": ["First (1)", "Second (2)"], "reads": False,
-                     "map_token": "pk.public", "transit": False, "commutes": False, "drives": False}
+                     "map_token": "pk.public", "transit": False, "commutes": False, "drives": False, "owntracks": None}
     assert app.get("/api/places", params={"q": "rust"}).json()["places"][0]["name"] == "Rustavi"
 
 

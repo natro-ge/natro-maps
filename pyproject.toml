@@ -12,6 +12,8 @@ dependencies = [
     "tzdata",
     "anthropic>=1",
     "claude-agent-sdk>=0.2.200",
+    # Reads Cloudflare Access's signed word on who's asking.
+    "pyjwt[crypto]>=2.10",
 ]
 
 [dependency-groups]

@@ -17,10 +17,15 @@ function make(tag, props = {}, ...inside) {
 async function call(path, body, method = body ? "POST" : "GET") {
   let reply;
   try {
-    reply = await fetch(path, { method, ...(body && {
-      headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }) });
+    // The first header has Cloudflare Access answer 401 when the sign-in has run out, not with its own page.
+    reply = await fetch(path, { method, headers: { "X-Requested-With": "XMLHttpRequest",
+      ...(body && { "Content-Type": "application/json" }) }, ...(body && { body: JSON.stringify(body) }) });
   } catch {
-    throw new Error("Natro Navigation isn't running on this computer. Start it and try again.");
+    throw new Error("Can't reach Natro Navigation. Check your connection and try again.");
+  }
+  if (reply.status === 401) {
+    location.reload();
+    throw new Error("Signing in again.");
   }
   const said = await reply.json().catch(() => ({}));
   if (!reply.ok) throw new Error(said.message || "Something broke. Try again.");

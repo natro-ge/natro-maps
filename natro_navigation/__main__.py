@@ -14,6 +14,7 @@ from pathlib import Path
 import uvicorn
 
 from natro_navigation import connect, web
+from natro_navigation.access import PORT as access_port, Access
 from natro_navigation.cli import load_env
 from natro_navigation.engine import Valhalla
 from natro_navigation.errors import TrafficError
@@ -31,7 +32,8 @@ def main():
     load_env(Path(__file__).parent.parent / ".env")
     page = int(os.environ.get("NATRO_NAVIGATION_WEB_PORT") or web.PORT)
     connector = int(os.environ.get("NATRO_NAVIGATION_PORT") or connect.PORT)
-    for port in (page, connector):
+    access = Access.from_env()
+    for port in (page, connector) + ((access_port,) if access else ()):
         if taken(port):
             sys.exit(f"Something is on port {port} already. If it's Natro Navigation, it's at http://127.0.0.1:{page}")
     try:
@@ -45,8 +47,10 @@ def main():
     drawing = Planner(places, engine, Mapbox.from_env(draw=True), transit)
     watch, history = Watch(planner, Commutes()), History(engine, places)
     public = os.environ.get("MAPBOX_TOKEN", "")
-    apps = [(web.create(drawing, reader_from_env(), public if public.startswith("pk.") else None, watch, history,
-                        owners()), page)]
+    parts = (drawing, reader_from_env(), public if public.startswith("pk.") else None, watch, history, owners())
+    apps = [(web.create(*parts), page)]
+    if access:
+        apps.append((web.create(*parts, access, os.environ.get("NATRO_NAVIGATION_OWNTRACKS")), access_port))
     if token := os.environ.get("NATRO_NAVIGATION_TOKEN"):
         apps.append((connect.create(planner, token, watch), connector))
     else:
@@ -70,7 +74,7 @@ def taken(port):
 
 
 async def serve(apps):
-    """Both, until either stops: half of it working would only hide that."""
+    """All of them, until one stops: half of it working would only hide that."""
     servers = [uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning")) for app, port in apps]
     running = [asyncio.create_task(server.serve()) for server in servers]
     await asyncio.wait(running, return_when=asyncio.FIRST_COMPLETED)

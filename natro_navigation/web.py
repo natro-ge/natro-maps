@@ -1,6 +1,7 @@
 """The page: a trip in a sentence or in fields, the options side by side, a map, saved commutes and recorded drives.
 
 Only this computer can reach it. Tailscale can pass it on to your own devices, and says who each one is (people.py).
+On a public address, Cloudflare Access signs people in first (access.py).
 Mapbox's times are shown and forgotten here too: answers are marked not to be kept, and nothing is logged.
 """
 from datetime import datetime
@@ -13,6 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from natro_navigation import ask, days
+from natro_navigation.access import HEADER as access_header
 from natro_navigation.connect import commute, problem, say_problems, told_as
 from natro_navigation.errors import TrafficError, Unavailable
 from natro_navigation.history import MOST_POINTS, Fix
@@ -42,16 +44,22 @@ class Fixes(BaseModel):
     done: bool = False
 
 
-def create(planner, reader=None, map_token=None, watch=None, history=None, owners=frozenset(),
+def create(planner, reader=None, map_token=None, watch=None, history=None, owners=frozenset(), access=None, owntracks=None,
            now=lambda: datetime.now(ask.TBILISI)):
-    """planner: planner.Planner. watch: watch.Watch. history: history.History. owners: the owner's Tailscale logins."""
+    """planner: planner.Planner. watch: watch.Watch. history: history.History. owners: the owner's logins.
+    access: access.Access, on the public address: nobody gets anything without its word. owntracks: the address for the
+    OwnTracks app when it isn't the page's own, as the app can't sign in there."""
     places = planner.places
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     say_problems(app)
 
     @app.middleware("http")
     async def guarded(request: Request, call_next):
-        # There's no sign-in, so another site open in the same browser mustn't be able to ask.
+        if access:
+            request.state.login = await run_in_threadpool(access.login, request.headers.get(access_header))
+            if not request.state.login:
+                return problem(403, "forbidden", "Sign in first.")
+        # The browser says who it is by itself, so another site open in it mustn't be able to ask.
         if request.url.path.startswith("/api/") and request.headers.get("sec-fetch-site") in ("cross-site", "same-site"):
             return problem(403, "forbidden", "Only this page can ask.")
         answer = await call_next(request)
@@ -72,7 +80,7 @@ def create(planner, reader=None, map_token=None, watch=None, history=None, owner
         lines = sorted({place.line for place in places.all if place.category == "metro" and place.line})
         return {"kinds": places.categories, "metro_lines": lines, "reads": reads(who(request, owners)),
                 "map_token": map_token, "transit": planner.transit is not None, "commutes": watch is not None,
-                "drives": history is not None}
+                "drives": history is not None, "owntracks": owntracks}
 
     def reads(person):
         """A Claude plan is its owner's only. With an API key, everyone's sentences are read."""
