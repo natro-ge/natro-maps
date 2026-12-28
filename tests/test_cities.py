@@ -11,14 +11,14 @@ from test_buses import FACTORY, FIVE, MONDAY, TWENTY, City, fetched, kept  # noq
 from test_connect import PLACES
 from test_transit import BUS, METRO, city
 
-from natro_navigation.bus_api import Api
-from natro_navigation.bus_times import joined
-from natro_navigation.buses import RUSTAVI, TBILISI_CITY, Buses
-from natro_navigation.cities import Cities
-from natro_navigation.errors import TrafficError, Unavailable
-from natro_navigation.metro import Metro, ask
-from natro_navigation.planner import Planner
-from natro_navigation.web import create
+from natro_maps.bus_api import Api
+from natro_maps.bus_times import joined
+from natro_maps.buses import RUSTAVI, TBILISI_CITY, Buses
+from natro_maps.cities import Cities
+from natro_maps.errors import TrafficError, Unavailable
+from natro_maps.metro import Metro, ask
+from natro_maps.planner import Planner
+from natro_maps.web import create
 
 
 class Two:
@@ -90,7 +90,7 @@ def test_a_share_of_the_lines_each_night(two):
 
 
 def test_a_fetch_thats_cut_short_goes_on_from_there(two, tmp_path, monkeypatch):
-    monkeypatch.setattr("natro_navigation.buses.SAVED_EVERY", 1)
+    monkeypatch.setattr("natro_maps.buses.SAVED_EVERY", 1)
 
     class Stopped(BaseException):
         """Like the program being stopped: nothing catches it."""

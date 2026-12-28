@@ -9,11 +9,11 @@ import pytest
 from test_page_api import TOWN, client
 from test_transit import METRO, NUMBER, STOPS, TIMES, at, ways
 
-from natro_navigation import days
-from natro_navigation.errors import Unavailable
-from natro_navigation.metro import AGAIN, TOO_OLD, Metro, read
-from natro_navigation.places import Place, Places
-from natro_navigation.transit import Line, Transit
+from natro_maps import days
+from natro_maps.errors import Unavailable
+from natro_maps.metro import AGAIN, TOO_OLD, Metro, read
+from natro_maps.places import Place, Places
+from natro_maps.transit import Line, Transit
 
 TUESDAY = datetime(2026, 12, 29, 9, 0, tzinfo=days.TBILISI)
 WEEK = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")

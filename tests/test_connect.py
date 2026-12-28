@@ -5,11 +5,11 @@ import pytest
 from fastapi.testclient import TestClient
 from helpers import Engine, FakeLive, seconds
 
-from natro_navigation.ask import TBILISI
-from natro_navigation.connect import create
-from natro_navigation.errors import Unavailable
-from natro_navigation.places import Place, Places
-from natro_navigation.planner import Planner
+from natro_maps.ask import TBILISI
+from natro_maps.connect import create
+from natro_maps.errors import Unavailable
+from natro_maps.places import Place, Places
+from natro_maps.planner import Planner
 
 NOW = datetime(2026, 12, 26, 9, 0, tzinfo=TBILISI)
 PLACES = Places([
@@ -106,5 +106,5 @@ def test_the_documented_question_works():
     from pathlib import Path
     text = (Path(__file__).parent.parent / "docs" / "CONNECT.md").read_text(encoding="utf-8")
     question = json.loads(text.split("```json")[1].split("```")[0])
-    from natro_navigation.ask import Asked
+    from natro_maps.ask import Asked
     assert Asked.model_validate(question).max_extra_minutes == 10

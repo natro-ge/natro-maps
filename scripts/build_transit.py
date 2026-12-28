@@ -3,7 +3,7 @@
     uv run scripts/build_transit.py
 
 data/transit.db: the stops, the lines with their stops in order, how far along the line each stop is, and the line's
-shape on the map. How often they go and how fast isn't in OpenStreetMap: that's natro_navigation/timetable.json.
+shape on the map. How often they go and how fast isn't in OpenStreetMap: that's natro_maps/timetable.json.
 """
 import json
 import math

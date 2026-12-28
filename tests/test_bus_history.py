@@ -6,9 +6,9 @@ import httpx
 import pytest
 from test_buses import FIVE, MONDAY, TWENTY, City, fetched, kept  # noqa: F401
 
-from natro_navigation.bus_history import AT_END, AT_STOP, BusHistory, marks_of, running
-from natro_navigation.days import TBILISI
-from natro_navigation.transit import ACROSS, METRES
+from natro_maps.bus_history import AT_END, AT_STOP, BusHistory, marks_of, running
+from natro_maps.days import TBILISI
+from natro_maps.transit import ACROSS, METRES
 
 SPEED = 8  # metres a second
 LINE = f"/v3/routes/{FIVE}/positions"
@@ -172,7 +172,7 @@ def test_what_there_is(town):
 
 def test_only_when_asked_for(town, monkeypatch, tmp_path):
     monkeypatch.delenv("RUSTAVI_BUS_HISTORY", raising=False)
-    monkeypatch.setenv("NATRO_NAVIGATION_BUS_HISTORY", str(tmp_path / "other.db"))
+    monkeypatch.setenv("NATRO_MAPS_BUS_HISTORY", str(tmp_path / "other.db"))
     assert BusHistory.from_env(town.bus) is None and not (tmp_path / "other.db").exists()
     monkeypatch.setenv("RUSTAVI_BUS_HISTORY", "1")
     assert BusHistory.from_env(None) is None and BusHistory.from_env(town.bus)

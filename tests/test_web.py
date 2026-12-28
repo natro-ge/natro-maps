@@ -9,11 +9,11 @@ from fastapi.testclient import TestClient
 from helpers import Engine, FakeLive
 from test_connect import METRO, NOW, PLACES, TRIP
 
-from natro_navigation.live import Mapbox
-from natro_navigation.planner import Planner
-from natro_navigation.query import Point
-from natro_navigation.read import MODEL, PlanReader, Reader, reader_from_env
-from natro_navigation.web import create
+from natro_maps.live import Mapbox
+from natro_maps.planner import Planner
+from natro_maps.query import Point
+from natro_maps.read import MODEL, PlanReader, Reader, reader_from_env
+from natro_maps.web import create
 
 READ = {"origin": "here", "destination": "Vake", "order": "any", "time": "2026-12-26T10:00", "time_is": "arrive", "modes": [],
         "max_extra_minutes": 10,
@@ -118,12 +118,12 @@ def test_when_the_plan_cannot(broken):
 
 
 def test_the_plan_comes_first(monkeypatch):
-    for name in ("CLAUDE_CODE_OAUTH_TOKEN", "NATRO_NAVIGATION_PLAN", "ANTHROPIC_API_KEY"):
+    for name in ("CLAUDE_CODE_OAUTH_TOKEN", "NATRO_MAPS_PLAN", "ANTHROPIC_API_KEY"):
         monkeypatch.delenv(name, raising=False)
     assert reader_from_env() is None
     monkeypatch.setenv("ANTHROPIC_API_KEY", "k")
     assert isinstance(reader_from_env(), Reader)
-    monkeypatch.setenv("NATRO_NAVIGATION_PLAN", "login")
+    monkeypatch.setenv("NATRO_MAPS_PLAN", "login")
     assert isinstance(reader_from_env(), PlanReader)
 
 

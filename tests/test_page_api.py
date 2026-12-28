@@ -7,12 +7,12 @@ from helpers import Engine, FakeLive
 from test_connect import NOW, PLACES
 from test_transit import BUS, METRO, city
 
-from natro_navigation.errors import Unavailable
-from natro_navigation.live import Live, Step
-from natro_navigation.places import Place, Places
-from natro_navigation.planner import Planner
-from natro_navigation.saved import MOST, Saved
-from natro_navigation.web import create
+from natro_maps.errors import Unavailable
+from natro_maps.live import Live, Step
+from natro_maps.places import Place, Places
+from natro_maps.planner import Planner
+from natro_maps.saved import MOST, Saved
+from natro_maps.web import create
 
 TOWN = Places([
     Place("v", "area", "Vake", 41.71, 44.75, "v", "ვაკე", "Vake"),

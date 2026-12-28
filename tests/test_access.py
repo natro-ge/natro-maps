@@ -7,8 +7,8 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 from test_web import client
 
-from natro_navigation.access import HEADER, Access
-from natro_navigation.history import History
+from natro_maps.access import HEADER, Access
+from natro_maps.history import History
 
 KEY, OTHER = (rsa.generate_private_key(public_exponent=65537, key_size=2048) for _ in range(2))
 TEAM = "team.cloudflareaccess.com"
@@ -56,8 +56,8 @@ def test_each_is_who_access_says(tmp_path):
 
 def test_both_settings_or_neither(monkeypatch):
     for name in ("TEAM", "AUD"):
-        monkeypatch.delenv(f"NATRO_NAVIGATION_ACCESS_{name}", raising=False)
+        monkeypatch.delenv(f"NATRO_MAPS_ACCESS_{name}", raising=False)
     assert Access.from_env() is None
-    monkeypatch.setenv("NATRO_NAVIGATION_ACCESS_TEAM", TEAM)
+    monkeypatch.setenv("NATRO_MAPS_ACCESS_TEAM", TEAM)
     with pytest.raises(SystemExit):
         Access.from_env()

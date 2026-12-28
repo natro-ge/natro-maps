@@ -10,11 +10,11 @@ from fastapi.testclient import TestClient
 from helpers import Engine
 from test_connect import PLACES
 
-from natro_navigation import days, learn
-from natro_navigation.errors import TrafficError, Unavailable
-from natro_navigation.history import Fix, History, is_drive, passes, split
-from natro_navigation.planner import Planner
-from natro_navigation.web import create
+from natro_maps import days, learn
+from natro_maps.errors import TrafficError, Unavailable
+from natro_maps.history import Fix, History, is_drive, passes, split
+from natro_maps.planner import Planner
+from natro_maps.web import create
 
 MONDAY = datetime(2026, 12, 28, 8, 5, tzinfo=days.TBILISI).timestamp()
 STEP = 100 / 111320  # 100 m north, in degrees

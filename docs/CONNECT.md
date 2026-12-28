@@ -1,10 +1,10 @@
 # The connector
 
-How Natro asks Natro Navigation. A contract: fields are only ever added (`tests/test_connect.py` checks them).
+How Natro asks Natro Maps. A contract: fields are only ever added (`tests/test_connect.py` checks them).
 
-- `http://127.0.0.1:8092/connect/v1`, reachable from the same computer only. `NATRO_NAVIGATION_PORT` changes the port.
-- Every request needs `Authorization: Bearer <NATRO_NAVIGATION_TOKEN>`.
-- It starts with the rest: `uv run python -m natro_navigation`. The map engine must be running too.
+- `http://127.0.0.1:8092/connect/v1`, reachable from the same computer only. `NATRO_MAPS_PORT` changes the port.
+- Every request needs `Authorization: Bearer <NATRO_MAPS_TOKEN>`.
+- It starts with the rest: `uv run python -m natro_maps`. The map engine must be running too.
 - It speaks for the owner: the commutes are the ones the owner sees on the page.
 - **Times must not be stored.** They come from Mapbox, whose terms forbid it. Whoever asks shows them and keeps them out of logs and files. An event's `line` has none in it.
 

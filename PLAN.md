@@ -1,8 +1,8 @@
-# Natro Navigation: a navigation genie for Tbilisi and Rustavi
+# Natro Maps: a trip genie for Tbilisi and Rustavi
 
 ## Status (2026-12-28)
 
-**Milestones 1 to 5 are built, and it runs on the VPS** since 2026-12-28, at https://nav.natro.ge, where only you can sign in (Cloudflare Access), and for everyone on your Tailscale network. Natro there uses it too. The code is in the private repo `natro-ge/natro-navigation`. `start.cmd` still starts it all on the PC. It was called Natro Traffic until then.
+**Milestones 1 to 5 are built, and it runs on the VPS** since 2026-12-28, at https://maps.natro.ge, where only you can sign in (Cloudflare Access), and for everyone on your Tailscale network. Natro there uses it too. The code is in the public repo `natro-ge/natro-maps`. `start.cmd` still starts it all on the PC. It was called Natro Traffic until then, and Natro Navigation for that day: `nav.natro.ge` still opens it.
 
 Still open:
 - **How good Mapbox is here.** It has live traffic and sees the morning peak (checked late on 2026-12-25 and in the peak on Monday 2026-12-28). Not yet compared with Google Maps or your own drives.
@@ -85,30 +85,30 @@ Turn-by-turn driving is handed to Google Maps by link, as Natro does now. Mapbox
 - Web page: plain JS and Mapbox GL JS, no build step, like Natro's dashboard. Reached over Tailscale.
 - Web text box: Claude Haiku 5.5 with structured outputs fills the Query, shown as editable chips so a misreading is visible. Natro needs no extra model; its own fills the tool's fields.
 
-## New project: `C:\Users\Tuxa\Desktop\natro-navigation`
+## New project: `C:\Users\Tuxa\Desktop\natro-maps`
 
 | File | Job |
 |---|---|
-| `natro_navigation/query.py` | The Query model shared by Natro, web and command line |
-| `natro_navigation/solver.py`, `hours.py` | Narrowing, search, live-check stopping rule; what's open when it's passed |
-| `natro_navigation/engine.py` | Valhalla client |
-| `natro_navigation/live.py` | Provider interface and Mapbox. Results have no save path |
-| `natro_navigation/roads.py` | A drive up close: its jams, its streets in English, and up to three different roads for it |
-| `natro_navigation/places.py` | OSM places and house numbers, Georgian and English names; metro stops use entrances, not station centres |
-| `natro_navigation/transit.py` | Metro, bus and walking search over a network built from OSM: by the clock, and by usual waits for park and ride |
-| `natro_navigation/timetable.json`, `days.py` | How often lines run; working days, holidays and hours |
-| `natro_navigation/buses.py`, `bus_api.py`, `track.py` | Rustavi's buses: the guide kept on disk and what's live; asking the city's server gently; where a bus is along its line |
-| `natro_navigation/bus_ask.py` | The next buses and where they are, as Natro asks for them |
-| `natro_navigation/cities.py` | Rustavi's and Tbilisi's buses as one, for the page and Natro |
-| `natro_navigation/bus_times.py` | The cities' bus lines and departures put into the trip network, in the place of OSM's |
-| `natro_navigation/metro.py` | The metro's timetable, fetched weekly: how often trains go at each hour, and where they'd be by it |
-| `natro_navigation/bus_history.py` | When each bus passed each stop, kept with the day's timetable and the times nobody looked |
-| `natro_navigation/planner.py` | Car, metro and bus, and park and ride, compared |
-| `natro_navigation/watch.py`, `saved.py` | Saved commutes and heads-ups; each person's places and trips |
-| `natro_navigation/history.py`, `learn.py` | GPS trips to road speeds to weekly patterns; those into the engine each night |
-| `natro_navigation/people.py`, `access.py` | Who is asking: by Tailscale, or by Cloudflare Access on the public address |
-| `natro_navigation/connect.py`, `web.py`, `read.py`, `ask.py`, `page/` | Natro's connector; web API, sentence box and page |
-| `natro_navigation/__main__.py`, `start.cmd` | Everything in one process; one click on Windows |
+| `natro_maps/query.py` | The Query model shared by Natro, web and command line |
+| `natro_maps/solver.py`, `hours.py` | Narrowing, search, live-check stopping rule; what's open when it's passed |
+| `natro_maps/engine.py` | Valhalla client |
+| `natro_maps/live.py` | Provider interface and Mapbox. Results have no save path |
+| `natro_maps/roads.py` | A drive up close: its jams, its streets in English, and up to three different roads for it |
+| `natro_maps/places.py` | OSM places and house numbers, Georgian and English names; metro stops use entrances, not station centres |
+| `natro_maps/transit.py` | Metro, bus and walking search over a network built from OSM: by the clock, and by usual waits for park and ride |
+| `natro_maps/timetable.json`, `days.py` | How often lines run; working days, holidays and hours |
+| `natro_maps/buses.py`, `bus_api.py`, `track.py` | Rustavi's buses: the guide kept on disk and what's live; asking the city's server gently; where a bus is along its line |
+| `natro_maps/bus_ask.py` | The next buses and where they are, as Natro asks for them |
+| `natro_maps/cities.py` | Rustavi's and Tbilisi's buses as one, for the page and Natro |
+| `natro_maps/bus_times.py` | The cities' bus lines and departures put into the trip network, in the place of OSM's |
+| `natro_maps/metro.py` | The metro's timetable, fetched weekly: how often trains go at each hour, and where they'd be by it |
+| `natro_maps/bus_history.py` | When each bus passed each stop, kept with the day's timetable and the times nobody looked |
+| `natro_maps/planner.py` | Car, metro and bus, and park and ride, compared |
+| `natro_maps/watch.py`, `saved.py` | Saved commutes and heads-ups; each person's places and trips |
+| `natro_maps/history.py`, `learn.py` | GPS trips to road speeds to weekly patterns; those into the engine each night |
+| `natro_maps/people.py`, `access.py` | Who is asking: by Tailscale, or by Cloudflare Access on the public address |
+| `natro_maps/connect.py`, `web.py`, `read.py`, `ask.py`, `page/` | Natro's connector; web API, sentence box and page |
+| `natro_maps/__main__.py`, `start.cmd` | Everything in one process; one click on Windows |
 | `scripts/build_data.py`, `build_transit.py`, `docs/CONNECT.md`, `deploy/`, `tests/` | Data build, contract, server files, tests |
 
 ## Changes in Natro: `C:\Users\Tuxa\Desktop\projects\natro` (done, in `dev` and on the VPS)
@@ -116,7 +116,7 @@ Turn-by-turn driving is handed to Google Maps by link, as Natro does now. Mapbox
 - **New `server/natro_agent/traffic.py`**, modelled on `FinanceAPI` in `finance.py`: `/connect/v1`, bearer token, loopback only, errors as `{"error","message","choices"}`. Tools: `route_genie` (a trip with conditions) and `traffic_watch` (add, list, remove a commute).
 - **Reuse `Travel._place`, `_point` and `home`** in `travel.py`, so your saved places and "from here" become coordinates before they are sent.
 - **Heads-ups:** `TrafficEvents` beside `FinanceEvents` (`finance_events.py`). Told in quiet hours too, as you set the time yourself. It passes on only the line without times. The apps needed no change.
-- **Wiring:** `setup.py` (tools), `server.py` (the clocks list), `.env.example` (`NATRO_NAVIGATION_URL`, `NATRO_NAVIGATION_TOKEN`). Off when no token is set.
+- **Wiring:** `setup.py` (tools), `server.py` (the clocks list), `.env.example` (`NATRO_MAPS_URL`, `NATRO_MAPS_TOKEN`). Off when no token is set.
 
 ## Milestones
 

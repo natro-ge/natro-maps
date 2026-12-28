@@ -12,11 +12,11 @@ import sys
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from natro_navigation.ask import TBILISI, point
-from natro_navigation.cli import load_env
-from natro_navigation.engine import Valhalla
-from natro_navigation.live import Mapbox
-from natro_navigation.places import Places
+from natro_maps.ask import TBILISI, point
+from natro_maps.cli import load_env
+from natro_maps.engine import Valhalla
+from natro_maps.live import Mapbox
+from natro_maps.places import Places
 
 TRIPS = [("Rustavi", "Vake"), ("Vake", "Rustavi"), ("Rustavi", "Samgori"), ("Isani", "Didube"), ("Didube", "Isani"),
          ("Varketili", "Rustaveli"), ("Gldani", "Liberty Square"), ("Liberty Square", "Gldani"),

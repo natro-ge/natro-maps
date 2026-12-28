@@ -1,7 +1,7 @@
 [project]
-name = "natro-navigation"
+name = "natro-maps"
 version = "0.1.0"
-description = "A navigation genie for Tbilisi and Rustavi: say the goal and the conditions, and it picks the stops, order and roads."
+description = "A trip genie for Tbilisi and Rustavi: say the goal and the conditions, and it picks the stops, order and roads."
 requires-python = ">=3.13"
 dependencies = [
     "pydantic>=2.10",
@@ -21,7 +21,7 @@ dependencies = [
 dev = ["pytest>=8", "osmium>=4"]
 
 [project.scripts]
-natro-navigation = "natro_navigation.cli:main"
+natro-maps = "natro_maps.cli:main"
 
 [build-system]
 requires = ["hatchling"]

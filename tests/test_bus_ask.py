@@ -6,8 +6,8 @@ from helpers import Engine
 from test_buses import FACTORY, MONDAY, City, fetched, kept  # noqa: F401
 from test_connect import AUTH, PLACES
 
-from natro_navigation.connect import create
-from natro_navigation.planner import Planner
+from natro_maps.connect import create
+from natro_maps.planner import Planner
 
 # What Natro may rely on (docs/CONNECT.md). Only ever add to it.
 FIELDS = {"near", "line", "stops", "more_stops", "directions", "buses", "timetable_from"}

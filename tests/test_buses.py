@@ -12,14 +12,14 @@ from fastapi.testclient import TestClient
 from helpers import Engine
 from test_transit import BUS, METRO, city
 
-from natro_navigation.bus_api import APART, Api, Broken, Shared, seconds_in
-from natro_navigation.buses import Buses, minutes, names, order
-from natro_navigation.days import TBILISI
-from natro_navigation.errors import TrafficError, Unavailable
-from natro_navigation.places import Place, Places
-from natro_navigation.planner import Planner
-from natro_navigation.track import Track, unpack
-from natro_navigation.web import create
+from natro_maps.bus_api import APART, Api, Broken, Shared, seconds_in
+from natro_maps.buses import Buses, minutes, names, order
+from natro_maps.days import TBILISI
+from natro_maps.errors import TrafficError, Unavailable
+from natro_maps.places import Place, Places
+from natro_maps.planner import Planner
+from natro_maps.track import Track, unpack
+from natro_maps.web import create
 
 SAMPLES = json.loads((Path(__file__).parent / "samples" / "rustavi_buses.json").read_text(encoding="utf-8"))
 MONDAY = datetime(2026, 12, 28, 17, 30, tzinfo=TBILISI)
@@ -453,7 +453,7 @@ def test_all_of_them(kept):
 
 
 def test_the_oldest_news_first(kept, monkeypatch):
-    monkeypatch.setattr("natro_navigation.buses.AT_ONCE", 1)
+    monkeypatch.setattr("natro_maps.buses.AT_ONCE", 1)
     town = City()
     buses = town.buses(kept)
     asked = lambda: [path.split("/")[3] for _, path in town.asked]
@@ -468,7 +468,7 @@ def test_the_oldest_news_first(kept, monkeypatch):
 
 
 def test_all_of_them_while_its_down(kept, monkeypatch):
-    monkeypatch.setattr("natro_navigation.buses.AT_ONCE", 1)
+    monkeypatch.setattr("natro_maps.buses.AT_ONCE", 1)
     town = City()
     town.wrong["positions"] = httpx.ConnectError("no")
     buses = town.buses(kept)

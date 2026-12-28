@@ -1,0 +1,21 @@
+{
+  "about": "Times for the metro and buses. Everything here is an estimate, by hand. Buses go by their city's own timetable (bus_times.py), and the metro's intervals come from its own (metro.py): both go by this only when those aren't there. Put the real ones for the lines you use under lines, by number, and they win: {\"337\": {\"every\": 15, \"opens\": \"06:00\", \"closes\": \"23:55\"}}. every: minutes between two of them in the daytime, or one for each part of the day. Natro Maps reads this when it starts.",
+  "parts_of_the_day": "peak: working days 07:30-10:30 and 17:00-20:00. late: after 22:00 and before 07:00. evening: 20:00-22:00. day: the rest.",
+  "metro": {
+    "about": "Published: 06:00 to midnight, 2.5 minutes apart at the peak and 12 late, 33 km/h with stops. Between those, a guess. platform_minutes: from the street to the train (the stations are deep). change_minutes: between the two Station Squares.",
+    "opens": "06:00", "closes": "24:00", "km_h": 33, "platform_minutes": 3, "change_minutes": 4,
+    "every": {"peak": 3, "day": 5, "evening": 8, "late": 12}
+  },
+  "bus": {
+    "about": "every: by kind of line. corridor: 300 to 310, along the main avenues. city: the other green ones. minibus: the blue ones, from 400. stop_seconds: for each stop on the way. km_h: between two stops, town when they're close and open road when they're 3 km apart. slower: how much longer the ride takes with traffic.",
+    "opens": "07:00", "closes": "23:30",
+    "every": {"corridor": 8, "city": 12, "minibus": 12, "rustavi to tbilisi": 15, "rustavi": 24},
+    "stop_seconds": 25, "km_h": {"town": 22, "open": 45},
+    "slower": {"peak": 1.3, "day": 1.1, "evening": 1.0, "late": 0.9},
+    "rarer": {"peak": 1.0, "day": 1.2, "evening": 1.6, "late": 2.0}
+  },
+  "lines": {
+    "316": {"every": 40},
+    "337": {"opens": "06:00", "closes": "24:00"}
+  }
+}

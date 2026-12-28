@@ -1,11 +1,11 @@
 """A drive up close: jams, streets in English, and other roads."""
 import pytest
 
-from natro_navigation import roads
-from natro_navigation.errors import Unavailable
-from natro_navigation.live import Live, Step
-from natro_navigation.places import Place, Places
-from natro_navigation.query import Point
+from natro_maps import roads
+from natro_maps.errors import Unavailable
+from natro_maps.live import Live, Step
+from natro_maps.places import Place, Places
+from natro_maps.query import Point
 
 STREETS = Places([Place("s", "street", "Kostava Street", 41.7, 44.8, "s", "მერაბ კოსტავას ქუჩა", "Merab Kostava Street")])
 A, B = Point(lat=41.7, lng=44.8), Point(lat=41.7, lng=44.9)

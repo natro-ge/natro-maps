@@ -3,8 +3,8 @@ import json
 import httpx
 import pytest
 
-from natro_navigation.engine import MOST_PAIRS, Valhalla
-from natro_navigation.query import Point
+from natro_maps.engine import MOST_PAIRS, Valhalla
+from natro_maps.query import Point
 
 
 @pytest.mark.parametrize("tall,wide", [(1, 1), (1, 30000), (30000, 1), (127, 127), (3, 20001), (2, 45000), (0, 3)])

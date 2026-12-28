@@ -1,0 +1,30 @@
+# Natro Maps as a system service: the page, Natro's connector, commutes and recorded drives.
+#   sudo cp deploy/natro-maps*.service deploy/natro-maps-learn.timer /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now natro-maps natro-maps-learn.timer
+#   journalctl -u natro-maps -f
+# Paths assume /home/natro/natro-maps, run by the user "natro".
+
+[Unit]
+Description=Natro Maps
+After=network-online.target docker.service tailscaled.service
+Wants=network-online.target
+
+[Service]
+User=natro
+WorkingDirectory=/home/natro/natro-maps
+ExecStart=/home/natro/natro-maps/.venv/bin/python -m natro_maps
+Environment=PYTHONUNBUFFERED=1
+Restart=always
+RestartSec=5
+# It takes about 180 MB, and the sentence box starts Claude Code beside it for a few seconds. The map engine has its
+# own limit (VALHALLA_MEMORY in .env).
+MemoryMax=600M
+# Other services share this server and go first: for the processor, and when memory runs out this is stopped before them.
+CPUWeight=30
+OOMScoreAdjust=500
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target

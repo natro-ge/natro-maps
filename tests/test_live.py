@@ -3,9 +3,9 @@ from datetime import datetime, timedelta, timezone
 import httpx
 import pytest
 
-from natro_navigation.errors import TrafficError
-from natro_navigation.live import Mapbox, Step
-from natro_navigation.query import Point
+from natro_maps.errors import TrafficError
+from natro_maps.live import Mapbox, Step
+from natro_maps.query import Point
 
 HERE, THERE = Point(lat=41.69339, lng=44.80153), Point(lat=41.55, lng=45.0)
 GOOD = {"code": "Ok", "routes": [{"duration": 900.0, "duration_typical": 700.0, "legs": [{"duration": 900.0}]}]}

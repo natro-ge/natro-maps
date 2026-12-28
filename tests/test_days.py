@@ -2,7 +2,7 @@ from datetime import date, datetime
 
 import pytest
 
-from natro_navigation import days
+from natro_maps import days
 
 
 @pytest.mark.parametrize("year, sunday", [(2024, (5, 5)), (2025, (4, 20)), (2026, (4, 12)), (2027, (5, 2))])

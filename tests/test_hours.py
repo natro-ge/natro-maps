@@ -3,12 +3,12 @@ from datetime import datetime
 import pytest
 from helpers import FakeLive, matrix
 
-from natro_navigation.days import TBILISI
-from natro_navigation.errors import TrafficError
-from natro_navigation.hours import Shut, is_open, state, week
-from natro_navigation.places import Place
-from natro_navigation.query import Kind, Point, Query, Stop
-from natro_navigation.solver import NothingOpen, solve
+from natro_maps.days import TBILISI
+from natro_maps.errors import TrafficError
+from natro_maps.hours import Shut, is_open, state, week
+from natro_maps.places import Place
+from natro_maps.query import Kind, Point, Query, Stop
+from natro_maps.solver import NothingOpen, solve
 
 MONDAY = datetime(2026, 12, 28, 8, 0, tzinfo=TBILISI)
 

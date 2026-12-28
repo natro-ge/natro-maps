@@ -25,13 +25,13 @@ from test_transit import (
     ways,
 )
 
-from natro_navigation.bus_times import Table, joined, sound
-from natro_navigation.buses import Pattern
-from natro_navigation.connect import told_as
-from natro_navigation.days import TBILISI
-from natro_navigation.planner import Found
-from natro_navigation.query import Kind, Point, Query, Stop
-from natro_navigation.transit import (
+from natro_maps.bus_times import Table, joined, sound
+from natro_maps.buses import Pattern
+from natro_maps.connect import told_as
+from natro_maps.days import TBILISI
+from natro_maps.planner import Found
+from natro_maps.query import Kind, Point, Query, Stop
+from natro_maps.transit import (
     EARLY,
     ERRAND_WALK,
     LONGEST,

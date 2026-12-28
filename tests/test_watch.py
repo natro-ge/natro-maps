@@ -5,11 +5,11 @@ from fastapi.testclient import TestClient
 from helpers import Engine, seconds
 from test_connect import AUTH, COMMUTE, EVENT, PLACES
 
-from natro_navigation import connect, days, web
-from natro_navigation.errors import TrafficError, Unavailable
-from natro_navigation.live import Live
-from natro_navigation.planner import Planner
-from natro_navigation.watch import Commutes, NewCommute, Watch
+from natro_maps import connect, days, web
+from natro_maps.errors import TrafficError, Unavailable
+from natro_maps.live import Live
+from natro_maps.planner import Planner
+from natro_maps.watch import Commutes, NewCommute, Watch
 
 DRIVE = seconds(PLACES.all[2], PLACES.all[1])  # about half an hour
 WORK = {"name": "Work", "origin": "Isani", "destination": "Vake", "at": "10:00"}
@@ -179,7 +179,7 @@ def test_a_wrong_one_is_heard_of_now(tmp_path, wrong):
 
 
 def test_not_without_end(tmp_path, monkeypatch):
-    monkeypatch.setattr("natro_navigation.watch.MOST", 2)
+    monkeypatch.setattr("natro_maps.watch.MOST", 2)
     one = watch(tmp_path, Road(), [at(6)])
     for _ in range(2):
         one.commutes.add("me", NewCommute(**WORK), PLACES)

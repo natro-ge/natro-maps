@@ -4,9 +4,9 @@ import random
 import pytest
 from helpers import FakeLive, brute, matrix, place, point, through
 
-from natro_navigation.errors import TrafficError
-from natro_navigation.query import Query, Stop
-from natro_navigation.solver import MOST_CALLS, narrow, plans, solve
+from natro_maps.errors import TrafficError
+from natro_maps.query import Query, Stop
+from natro_maps.solver import MOST_CALLS, narrow, plans, solve
 
 
 def city(seed, stops, each, stations=False):

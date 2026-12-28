@@ -7,12 +7,12 @@ from datetime import datetime
 import pytest
 from helpers import seconds
 
-from natro_navigation import days
-from natro_navigation.live import Live
-from natro_navigation.places import Place, Places
-from natro_navigation.planner import Planner
-from natro_navigation.query import Kind, Point, Query, Stop
-from natro_navigation.transit import ACROSS, METRES, PACE, TIMETABLE, Line, Transit, cut, lighter, tidy
+from natro_maps import days
+from natro_maps.live import Live
+from natro_maps.places import Place, Places
+from natro_maps.planner import Planner
+from natro_maps.query import Kind, Point, Query, Stop
+from natro_maps.transit import ACROSS, METRES, PACE, TIMETABLE, Line, Transit, cut, lighter, tidy
 
 TIMES = json.loads(TIMETABLE.read_text(encoding="utf-8")) | {"lines": {"9": {"opens": "20:00", "closes": "00:30"}}}
 NOON = datetime(2026, 12, 28, 13, 0, tzinfo=days.TBILISI)
@@ -215,7 +215,7 @@ def test_tidy():
 
 def brute(transit, start, end, part="day"):
     """The least time with at most two rides, tried one by one."""
-    from natro_navigation.transit import NUISANCE
+    from natro_maps.transit import NUISANCE
     engine, best = Flat(), engine_walk(start, end)
     starts, ends = transit._walks(start, engine.walk), transit._walks(end, engine.walk)
     rides = []
@@ -256,7 +256,7 @@ def test_nothing_is_quicker(seed):
     """Against every way with at most two rides."""
     import random
 
-    from natro_navigation.transit import NUISANCE
+    from natro_maps.transit import NUISANCE
     rng = random.Random(seed)
     lines = [METRO] * rng.choice([0, 1]) + [
         line(n + 10, str(n + 10), rng.sample(["b1", "b2", "b3", "b4", "b5"], rng.randint(2, 5))) for n in range(3)]

@@ -3,11 +3,11 @@ from datetime import datetime
 
 import pytest
 
-from natro_navigation.ask import TBILISI, point
-from natro_navigation.cli import clock
-from natro_navigation.errors import TrafficError
-from natro_navigation.places import DEFAULT_PATH, Places
-from natro_navigation.query import Kind, Point, Stop
+from natro_maps.ask import TBILISI, point
+from natro_maps.cli import clock
+from natro_maps.errors import TrafficError
+from natro_maps.places import DEFAULT_PATH, Places
+from natro_maps.query import Kind, Point, Stop
 
 needs_data = pytest.mark.skipif(not DEFAULT_PATH.exists(), reason="no places file")
 

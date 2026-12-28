@@ -1,15 +1,15 @@
-# Natro Navigation
+# Natro Maps
 
-A navigation genie for Tbilisi and Rustavi: you say the goal and the conditions, and it picks the stops, their order, and whether to drive, take the metro and bus, or park at a station and ride. It warns you before a commute that's worse than usual, and learns your roads from your own drives. How it works and why is in [PLAN.md](PLAN.md).
+A trip genie for Tbilisi and Rustavi: you say the goal and the conditions, and it picks the stops, their order, and whether to drive, take the metro and bus, or park at a station and ride. It warns you before a commute that's worse than usual, and learns your roads from your own drives. How it works and why is in [PLAN.md](PLAN.md).
 
 ## Starting it
 
-On Windows, double-click `start.cmd`. It starts Docker, the map engine and Natro Navigation, and opens http://127.0.0.1:8093.
+On Windows, double-click `start.cmd`. It starts Docker, the map engine and Natro Maps, and opens http://127.0.0.1:8093.
 
 Anywhere else:
 
     docker compose -f deploy/compose.yaml up -d
-    uv run python -m natro_navigation
+    uv run python -m natro_maps
 
 On a server: [deploy/README.md](deploy/README.md).
 
@@ -25,7 +25,7 @@ On a server: [deploy/README.md](deploy/README.md).
 A map to look places up on, with the trip planner inside it. It works the same on a computer and on a phone, where it can go on the home screen (the person button, "Put it on the home screen").
 
 - **Search.** Places, streets and house numbers, in either alphabet. The buttons beside it show every pharmacy, fuel station and so on in view, with what's open now.
-- **A whole trip in the search box.** "Rustavi to work by 10, with a pharmacy on the way". For that, put `NATRO_NAVIGATION_PLAN=login` in `.env` to use your own Claude plan through Claude Code, or an `ANTHROPIC_API_KEY`, needed for friends' sentences. The sentence goes to Claude Haiku.
+- **A whole trip in the search box.** "Rustavi to work by 10, with a pharmacy on the way". For that, put `NATRO_MAPS_PLAN=login` in `.env` to use your own Claude plan through Claude Code, or an `ANTHROPIC_API_KEY`, needed for friends' sentences. The sentence goes to Claude Haiku.
 - **Trips.** Driving, park and ride, and metro and bus side by side, with their minutes on the roads. A stop can be a kind of place: it picks one that's open when you pass, and the others are there to take instead. "Keep this one" makes that place the stop, whatever the traffic does. Below it, step by step and the best time to leave.
 - **Roads.** The chosen road is blue, orange and red where it's slow, with the minutes each jam costs. A click on a jam or a step shows that part of the way. "Compare 3 routes" lists different roads with the same stops, and draws the ones you tick. With a mouse, pull the road onto another street, or drag the start, the end or a stop. On a phone, press and hold the map: "Drive through here".
 - **Kept fresh.** A trip that starts now is checked again every 5 minutes while it's open. If something is at least 3 minutes quicker by then, it says so. It never switches by itself.
@@ -46,7 +46,7 @@ Rustavi's key is the one in the city's own bus website, so it may stop working w
 
 `RUSTAVI_BUS_HISTORY=1` collects when each of Rustavi's buses passes each stop, into `data/bus_history.db`, to learn usual delays and slow streets from later. It looks at every line each half minute while its buses run, whether or not someone has the page open. Put it on one computer only, the one that's always on. To see what there is:
 
-    uv run python -m natro_navigation.bus_history
+    uv run python -m natro_maps.bus_history
 
 It says how many of the timetable's passes were seen each day, and how long nobody could look. A pass is right to some 10 or 20 seconds. Nothing on the page uses it yet.
 
@@ -56,18 +56,18 @@ Buses go by their city's own timetable, with its lines, stops and riding times: 
 
 The metro's waits go by how often trains run at that hour, from its timetable. That's fetched once a week into `data/metro.json` from the server of Tbilisi's buses. "Metro trains" under Layers shows where the trains would be by it, drawn hollow, because nothing public says where they really are. A station's card shows the next trains each way. Without `TBILISI_BUS_KEY` the timetable comes from the [GTFS file](https://jbb.ghsq.de/gtfs/ge-tbilisi.gtfs.zip) volunteers make for Transitous, which has each line one way only: the trains going back are then a guess, and marked so.
 
-Without any of these, or when the metro's is 60 days old, times are estimates from how often lines run: [natro_navigation/timetable.json](natro_navigation/timetable.json). Put the real times of the lines you use under `lines`, by number, and restart:
+Without any of these, or when the metro's is 60 days old, times are estimates from how often lines run: [natro_maps/timetable.json](natro_maps/timetable.json). Put the real times of the lines you use under `lines`, by number, and restart:
 
     "lines": {"337": {"every": 15, "opens": "06:00", "closes": "23:55"}}
 
 ## From a terminal
 
-    uv run natro-navigation "Rustavi" "Vake" --stop metro
-    uv run natro-navigation "Rustavi" "Vake" --stop "metro:line=Saburtalo" --stop fuel --extra 10
-    uv run natro-navigation "Rustavi" "Vake" --arrive 10:00 --by all
+    uv run natro-maps "Rustavi" "Vake" --stop metro
+    uv run natro-maps "Rustavi" "Vake" --stop "metro:line=Saburtalo" --stop fuel --extra 10
+    uv run natro-maps "Rustavi" "Vake" --arrive 10:00 --by all
 
-`uv run python -m natro_navigation.learn` gives the map engine what your drives have shown. `start.cmd` does it when it starts, a server each night. `uv run pytest` runs the tests. `uv run scripts/check_live.py` looks at how good Mapbox's traffic is here.
+`uv run python -m natro_maps.learn` gives the map engine what your drives have shown. `start.cmd` does it when it starts, a server each night. `uv run pytest` runs the tests. `uv run scripts/check_live.py` looks at how good Mapbox's traffic is here.
 
-For Natro: put a secret in `.env` as `NATRO_NAVIGATION_TOKEN`, and the same one in hers ([docs/CONNECT.md](docs/CONNECT.md)).
+For Natro: put a secret in `.env` as `NATRO_MAPS_TOKEN`, and the same one in hers ([docs/CONNECT.md](docs/CONNECT.md)).
 
 Map data © OpenStreetMap contributors, ODbL.

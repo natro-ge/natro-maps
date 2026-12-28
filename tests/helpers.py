@@ -3,10 +3,10 @@ import itertools
 import math
 import random
 
-from natro_navigation.live import Live
-from natro_navigation.places import Place
-from natro_navigation.query import Point
-from natro_navigation.solver import OPTIMISM
+from natro_maps.live import Live
+from natro_maps.places import Place
+from natro_maps.query import Point
+from natro_maps.solver import OPTIMISM
 
 
 def spot(rng):

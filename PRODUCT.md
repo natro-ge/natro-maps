@@ -20,7 +20,7 @@ A stop can be a kind of place, not only an address. It picks which one, in what 
 
 ## Operating Context
 
-- Private: https://nav.natro.ge behind Cloudflare Access, or Tailscale. Each person sees only their own commutes and drives.
+- Private: https://maps.natro.ge behind Cloudflare Access, or Tailscale. Each person sees only their own commutes and drives.
 - Driving itself is handed to Google Maps by link. Mapbox needs an extra licence for navigation in a vehicle, so this stays a planner.
 - Natro, the owner's assistant, asks the same engine through its own connector (docs/CONNECT.md).
 
