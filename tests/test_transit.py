@@ -12,7 +12,7 @@ from natro_navigation.live import Live
 from natro_navigation.places import Place, Places
 from natro_navigation.planner import Planner
 from natro_navigation.query import Kind, Point, Query, Stop
-from natro_navigation.transit import ACROSS, METRES, PACE, TIMETABLE, Line, Transit, cut, tidy
+from natro_navigation.transit import ACROSS, METRES, PACE, TIMETABLE, Line, Transit, cut, lighter, tidy
 
 TIMES = json.loads(TIMETABLE.read_text(encoding="utf-8")) | {"lines": {"9": {"opens": "20:00", "closes": "00:30"}}}
 NOON = datetime(2026, 12, 28, 13, 0, tzinfo=days.TBILISI)
@@ -188,6 +188,23 @@ def test_drawing():
     assert ride[0][0] == pytest.approx(44.8) and ride[-1][0] == pytest.approx(44.8 + 8000 / METRES / ACROSS)
     assert transit.line_of(best.legs[1], Flat()) == []
     assert len(cut([[44.8, 41.7], [44.81, 41.7], [44.82, 41.7]], 400, 1200)) == 3
+
+
+def test_what_stops_there():
+    transit, there = city(METRO, BUS), at(5000, 100)
+    buses, metro = transit.lines_at(there.lat, there.lng, 200)  # the metro by its door
+    assert buses == ["2"] and list(metro) == ["Red"]
+    assert transit.lines_at(there.lat, there.lng, 20) == ([], {})
+
+
+def test_the_network_for_the_map():
+    straight = [[44.8, 41.7], [44.85, 41.700001], [44.9, 41.7]]
+    bend = [[44.8, 41.7], [44.85, 41.71], [44.9, 41.7]]
+    assert len(lighter(straight, 4)) == 2 and len(lighter(bend, 4)) == 3
+    back = line(9, "2", ["b4", "b3", "b2"])
+    drawn = Transit(STOPS, [METRO, BUS, back], TIMES, lambda id: bend).network()
+    assert [one["name"] for one in drawn["metro"]] == ["Red"] and len(drawn["metro"][0]["stations"]) == 3
+    assert len(drawn["buses"]) == 2 and len(drawn["stops"]) == 5  # there and back is one street
 
 
 def test_tidy():

@@ -63,6 +63,13 @@ class Valhalla:
         legs = trip["trip"]["legs"]
         return [leg["summary"]["time"] for leg in legs], [spot for leg in legs for spot in unpack(leg["shape"])]
 
+    def reach(self, point, minutes=(10, 20, 30)):
+        """How far a car gets on empty roads: {minutes: GeoJSON geometry}, the furthest first."""
+        body = {"locations": [_location(point)], "costing": "auto", "polygons": True, "denoise": 0.5, "generalize": 60,
+                "contours": [{"time": one} for one in minutes]}
+        found = self._ask("isochrone", body, none_for=(171, 442))
+        return {one["properties"]["contour"]: one["geometry"] for one in found["features"]} if found else {}
+
     def match(self, track):
         """The roads a recorded drive went by: Valhalla's own answer, or None when it fits none. track:
         [(lat, lng, epoch seconds)]."""

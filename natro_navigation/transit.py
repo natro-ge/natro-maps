@@ -566,6 +566,38 @@ class Transit:
                 legs.append(Leg("stop", slots[slot][1], b, b, place=place))
         return legs
 
+    # --- for the map and its cards
+
+    def lines_at(self, lat, lng, metres):
+        """What stops around a point: ([bus numbers], {metro line's name: Line})."""
+        flat = (lng * METRES * ACROSS, lat * METRES)
+        buses, metro = set(), {}
+        for _, stop in self.near(flat, metres):
+            station = self.number.get(self.stops[stop][6]) if self.stops[stop][1] == "door" else None
+            for index, _ in self.at[stop if station is None else station]:
+                line = self.lines[index]
+                if line.kind == "bus":
+                    buses.add(line.ref)
+                else:
+                    metro[line.name] = line
+        return sorted(buses, key=lambda ref: (len(ref), ref)), metro
+
+    def network(self):
+        """The metro's lines and stations, the buses' streets and their stops, as light as a map needs them."""
+        metro, buses = {}, set()
+        for line in self.lines:
+            shape = self.shapes(line.id) or [(self.points[stop].lng, self.points[stop].lat) for stop, *_ in line.calls]
+            if line.kind == "metro":
+                metro.setdefault(line.name, {"name": line.name, "line": lighter(shape, 4), "stations": [
+                    {"name": self.points[stop].name, "lng": self.points[stop].lng, "lat": self.points[stop].lat}
+                    for stop, *_ in line.calls]})
+            else:  # many go by the same streets: each stretch is drawn once
+                light = lighter(shape, 8)
+                buses.update(tuple(sorted(pair)) for pair in zip(light, light[1:]) if pair[0] != pair[1])
+        stops = [[round(self.points[i].lng, 5), round(self.points[i].lat, 5), self.points[i].name]
+                 for i, stop in enumerate(self.stops) if stop[1] == "bus"]
+        return {"metro": list(metro.values()), "buses": sorted(buses), "stops": stops}
+
     # --- drawing
 
     def line_of(self, leg, engine):
@@ -615,6 +647,26 @@ def tidy(legs):
         else:
             tidied.append(leg)
     return tidied
+
+
+def lighter(shape, metres):
+    """A line with fewer corners, nowhere further than so many metres from the full one (Douglas and Peucker)."""
+    flat = [(lng * METRES * ACROSS, lat * METRES) for lng, lat in shape]
+    keep, parts = {0, len(shape) - 1}, [(0, len(shape) - 1)]
+    while parts:
+        first, last = parts.pop()
+        (ax, ay), (bx, by) = flat[first], flat[last]
+        long = math.hypot(bx - ax, by - ay)
+        worst, at = 0, None
+        for i in range(first + 1, last):
+            x, y = flat[i]
+            away = abs((x - ax) * (by - ay) - (y - ay) * (bx - ax)) / long if long else math.hypot(x - ax, y - ay)
+            if away > worst:
+                worst, at = away, i
+        if worst > metres:
+            keep.add(at)
+            parts += [(first, at), (at, last)]
+    return [(round(shape[i][0], 5), round(shape[i][1], 5)) for i in sorted(keep)]
 
 
 def cut(shape, start, end):

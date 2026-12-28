@@ -19,7 +19,7 @@ tailscale serve status  # nothing of another program's
 deploy/send.sh natro@<vps> --data
 ```
 
-Later, without `--data` when only the program changed.
+Later, without `--data` when only the program changed, or with `--places` when `scripts/build_data.py` made new places but the roads are the same.
 
 ## 3. Settings, on the VPS
 
@@ -61,7 +61,7 @@ A phone gives its location only to an https page, so with HTTPS turned on in Tai
 sudo tailscale serve --bg --https=8443 http://127.0.0.1:8093
 ```
 
-Everyone on your Tailscale network can open it; each sees their own commutes and drives. Tailscale tells the page who they are, so never put another proxy in front of it.
+Everyone on your Tailscale network can open it; each sees their own saved places, warnings and drives. Tailscale tells the page who they are, so never put another proxy in front of it.
 
 ## 5. A public address
 
@@ -71,7 +71,7 @@ Everyone on your Tailscale network can open it; each sees their own commutes and
 2. In `.env`: `NATRO_NAVIGATION_ACCESS_TEAM` (`<team>.cloudflareaccess.com`), `NATRO_NAVIGATION_ACCESS_AUD` (the application's AUD tag, under Additional settings), and `NATRO_NAVIGATION_OWNTRACKS` (the Tailscale https address, as OwnTracks can't sign in). Restart, and `curl -i http://127.0.0.1:8094/` must say 403.
 3. Networking, Tunnels, the tunnel, Routes: the address to `http://127.0.0.1:8094`. Never to 8093, which takes whoever has no Tailscale name for the owner.
 
-To let a friend in, add One-time PIN under Integrations, Identity providers, and their email to the policy. They get their own commutes and drives. The owner is whoever signs in with the email of the server's Tailscale account (or `NATRO_NAVIGATION_OWNER`).
+To let a friend in, add One-time PIN under Integrations, Identity providers, and their email to the policy. They get their own saved places, warnings and drives. The owner is whoever signs in with the email of the server's Tailscale account (or `NATRO_NAVIGATION_OWNER`).
 
 ## 6. Natro
 
@@ -87,4 +87,4 @@ To take it off: `sudo systemctl disable --now natro-navigation natro-navigation-
 
 Off for everyone until they turn it on under My drives. The page records while it's open with the screen on. OwnTracks records in the background: HTTP mode, with the address My drives shows. What the drives show reaches the map engine each night at about 04:10; to do it now, `sudo systemctl start natro-navigation-learn`.
 
-Back up `data/private/`: the commutes and drives are nowhere else.
+Back up `data/private/`: the saved places, warnings and drives are nowhere else.

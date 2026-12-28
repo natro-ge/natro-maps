@@ -153,7 +153,8 @@ def test_over_the_connector_and_the_page(tmp_path):
     page = TestClient(web.create(one.planner, watch=one))
     made = natro.post("/connect/v1/commutes", json=WORK | {"stops": [{"any_of": [{"category": "metro"}]}]}).json()
     assert COMMUTE <= made.keys() and made["stops"] == ["metro"] and made["origin"] == "Isani"
-    assert page.get("/api/commutes").json()["commutes"] == [made]  # the owner's, on both
+    [seen] = page.get("/api/commutes").json()["commutes"]  # the owner's, on both. The page has the trip too, to open it
+    assert {key: seen[key] for key in made} == made and seen["trip"]["origin"]["name"] == "Isani"
     friend = {"Tailscale-User-Login": "friend@example.com"}
     assert page.get("/api/commutes", headers=friend).json()["commutes"] == []
     assert page.delete(f"/api/commutes/{made['id']}", headers=friend).status_code == 400

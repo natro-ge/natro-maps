@@ -46,9 +46,16 @@ class Mapbox:
         return cls(token, draw=draw) if token else None
 
     def route(self, points, depart_at=None, arrive_by=None):
+        return next(iter(self._ask(points, depart_at, arrive_by)), None)
+
+    def roads(self, points, depart_at=None, arrive_by=None):
+        """The same trip by different roads, up to three, the one Mapbox would take first."""
+        return self._ask(points, depart_at, arrive_by, alternatives="true")
+
+    def _ask(self, points, depart_at, arrive_by, **more):
         # Only the profile without live traffic takes an arrival time: it goes by what past traffic predicts.
         profile = "driving" if arrive_by else "driving-traffic"
-        params = {"access_token": self.token, "overview": "false"}
+        params = {"access_token": self.token, "overview": "false", **more}
         if self.draw:
             params |= {"overview": "full", "geometries": "geojson", "annotations": "congestion"}
         if arrive_by:
@@ -66,10 +73,12 @@ class Mapbox:
         except ValueError:
             body = {}
         if body.get("code") in ("NoRoute", "NoSegment"):
-            return None
+            return []
         if answer.status_code != 200 or not body.get("routes"):
             raise Unavailable(f"Mapbox refused ({answer.status_code}): {body.get('message', 'no reason given')}")
-        route = body["routes"][0]
+        return [self._live(route) for route in body["routes"]]
+
+    def _live(self, route):
         line = tuple(map(tuple, route.get("geometry", {}).get("coordinates", ()))) if self.draw else ()
         jams = tuple(jam for leg in route["legs"] for jam in (leg.get("annotation") or {}).get("congestion") or ())
         return Live(route["duration"], route.get("duration_typical"), tuple(leg["duration"] for leg in route["legs"]),

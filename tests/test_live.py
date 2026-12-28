@@ -59,3 +59,12 @@ def test_the_token_stays_out_of_the_log(caplog):
     caplog.set_level("INFO")
     mapbox(httpx.Response(200, json=GOOD)).route([HERE, THERE])
     assert "secret-token" not in caplog.text
+
+
+def test_other_roads():
+    asked = []
+    slower = {"duration": 960.0, "legs": [{"duration": 960.0}]}
+    api = mapbox(httpx.Response(200, json={**GOOD, "routes": [*GOOD["routes"], slower]}), asked)
+    assert [road.seconds for road in api.roads([HERE, THERE])] == [900, 960]
+    assert asked[0].url.params["alternatives"] == "true"
+    assert mapbox(httpx.Response(200, json={"code": "NoRoute", "routes": []})).roads([HERE, THERE]) == []

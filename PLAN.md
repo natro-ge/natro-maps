@@ -87,14 +87,14 @@ Turn-by-turn driving is handed to Google Maps by link, as Natro does now. Mapbox
 | File | Job |
 |---|---|
 | `natro_navigation/query.py` | The Query model shared by Natro, web and command line |
-| `natro_navigation/solver.py` | Narrowing, search, live-check stopping rule |
+| `natro_navigation/solver.py`, `hours.py` | Narrowing, search, live-check stopping rule; what's open when it's passed |
 | `natro_navigation/engine.py` | Valhalla client |
 | `natro_navigation/live.py` | Provider interface and Mapbox. Results have no save path |
-| `natro_navigation/places.py` | OSM places, Georgian and English names; metro stops use entrances, not station centres |
+| `natro_navigation/places.py` | OSM places and house numbers, Georgian and English names; metro stops use entrances, not station centres |
 | `natro_navigation/transit.py` | Metro, bus and walking search over a network built from OSM |
 | `natro_navigation/timetable.json`, `days.py` | How often lines run; working days, holidays and hours |
 | `natro_navigation/planner.py` | Car, metro and bus, and park and ride, compared |
-| `natro_navigation/watch.py` | Saved commutes and heads-ups |
+| `natro_navigation/watch.py`, `saved.py` | Saved commutes and heads-ups; each person's places and trips |
 | `natro_navigation/history.py`, `learn.py` | GPS trips to road speeds to weekly patterns; those into the engine each night |
 | `natro_navigation/people.py`, `access.py` | Who is asking: by Tailscale, or by Cloudflare Access on the public address |
 | `natro_navigation/connect.py`, `web.py`, `read.py`, `ask.py`, `page/` | Natro's connector; web API, sentence box and page |
@@ -136,12 +136,12 @@ Turn-by-turn driving is handed to Google Maps by link, as Natro does now. Mapbox
 
 - City-wide jam patterns won't come from a few phones. Until buses or bought data are added, future trips rely on Mapbox's typical traffic.
 - Each hour of the week gets one sample per week per road, so patterns sharpen over weeks, not days.
-- Opening hours are patchy in OSM. The tool says "hours unknown" instead of guessing.
+- Opening hours are patchy in OSM: about one shop in four has them. Those known to be closed when passed are left out, and the rest say "hours unknown".
 - Before any public launch, Mapbox's rule against competing products and its vehicle licence need a proper look.
 
 ## Verification
 
-Tests are split into independent groups and run in parallel, so the checks stay quick. Done on 2026-12-28 except the last two of these: 485 tests here (on Windows and Ubuntu) and Natro's own 1,364. The four example requests were asked of the real Natro. For the first three, her tool and the page gave the same answers to the same trips.
+Tests are split into independent groups and run in parallel, so the checks stay quick. Done on 2026-12-28 except the last two of these: 561 tests here on Windows (485 of them on Ubuntu too, before the new page) and Natro's own 1,364. The four example requests were asked of the real Natro. For the first three, her tool and the page gave the same answers to the same trips.
 
 - **Solver is right:** on random Tbilisi and Rustavi queries, its answer equals brute force over every candidate, using the same engine.
 - **Stopping rule:** a fake live provider proves it never stops before the true best within the cap, and never exceeds 12 calls.

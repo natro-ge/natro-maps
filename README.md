@@ -16,17 +16,24 @@ On a server: [deploy/README.md](deploy/README.md).
 ## Setting up, once
 
 1. `uv sync`
-2. Download [Georgia's map](https://download.geofabrik.de/europe/georgia.html) (`.osm.pbf`) into `data/osm/`, then `uv run scripts/build_data.py data/osm/<file>`. It takes about 2 minutes.
+2. Download [Georgia's map](https://download.geofabrik.de/europe/georgia.html) (`.osm.pbf`) into `data/osm/`, then `uv run scripts/build_data.py data/osm/<file>`. It takes about 2 minutes. Places and house numbers both come from it.
 3. Copy `.env.example` to `.env` and put in a Mapbox token. Without one, times are for empty roads.
 4. Start it. The first start builds the roads, which takes a few minutes. Stop the map engine (`docker compose -f deploy/compose.yaml stop`) before building the data again.
 
 ## The page
 
-- **Trip.** Type it as a sentence or fill it in. Each way there is a strip on one scale of minutes, with its steps. For the sentence box, put `NATRO_NAVIGATION_PLAN=login` in `.env` to use your own Claude plan through Claude Code, or an `ANTHROPIC_API_KEY`, needed for friends' sentences. The sentence goes to Claude Haiku, and you check what it understood before anything is looked up.
-- **Commutes.** Saved trips that are checked before you leave. You hear of one only when it's at least 10 minutes worse than usual (you can change that), from Natro or on the open page.
+A map to look places up on, with the trip planner inside it. It works the same on a computer and on a phone, where it can go on the home screen (the person button, "Put it on the home screen").
+
+- **Search.** Places, streets and house numbers, in either alphabet. The buttons beside it show every pharmacy, fuel station and so on in view, with what's open now.
+- **A whole trip in the search box.** "Rustavi to work by 10, with a pharmacy on the way". For that, put `NATRO_NAVIGATION_PLAN=login` in `.env` to use your own Claude plan through Claude Code, or an `ANTHROPIC_API_KEY`, needed for friends' sentences. The sentence goes to Claude Haiku.
+- **Trips.** Driving, park and ride, and metro and bus side by side, with their minutes on the roads. A stop can be a kind of place: it picks one that's open when you pass, and the others are there to take instead. Below it, other roads and the best time to leave.
+- **Right-click the map** (on a phone, press and hold) to go there, start there, stop there, see how far you get in 30 minutes, save it or measure from it.
+- **Layers.** Satellite, live traffic, metro and bus lines, light and dark.
+- **Saved.** Home, work, places and trips are kept on the server, each person's own. What you looked for lately stays in the browser.
+- **Warnings.** The bell on a trip: it's checked before you leave, and you hear of it only when it's at least 10 minutes worse than usual (you can change that), from Natro or on the open page.
 - **My drives.** Off until you turn it on. Records your GPS from the page, or from the OwnTracks app in the background, and shows how your roads go by day and hour.
 
-Only this computer can open it. `tailscale serve --bg 8093` passes it on to everyone on your Tailscale network, over https (on a server: [deploy/README.md](deploy/README.md)). There's no sign-in: Tailscale says who each person is, and each sees their own commutes and drives.
+Only this computer can open it. `tailscale serve --bg 8093` passes it on to everyone on your Tailscale network, over https (on a server: [deploy/README.md](deploy/README.md)). There's no sign-in: Tailscale says who each person is, and each sees their own saved places, warnings and drives.
 
 ## Metro and bus times
 

@@ -1,10 +1,13 @@
-"""The page: a trip in a sentence or in fields, the options side by side, a map, saved commutes and recorded drives.
+"""The page: a map to look places up on, with trips, saved places, commutes and recorded drives in it.
 
 Only this computer can reach it. Tailscale can pass it on to your own devices, and says who each one is (people.py).
 On a public address, Cloudflare Access signs people in first (access.py).
 Mapbox's times are shown and forgotten here too: answers are marked not to be kept, and nothing is logged.
 """
-from datetime import datetime
+import mimetypes
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta
+from functools import cache
 from pathlib import Path
 
 from fastapi import FastAPI, Request
@@ -12,21 +15,32 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from starlette.middleware.gzip import GZipMiddleware
 
-from natro_navigation import ask, days
+from natro_navigation import ask, days, hours
 from natro_navigation.access import HEADER as access_header
 from natro_navigation.connect import commute, problem, say_problems, told_as
 from natro_navigation.errors import TrafficError, Unavailable
 from natro_navigation.history import MOST_POINTS, Fix
 from natro_navigation.people import OWNER, who
+from natro_navigation.places import CENTRE, plain
+from natro_navigation.saved import NewPlace, NewTrip
 from natro_navigation.watch import NewCommute
 
 PORT = 8093
 PAGE = Path(__file__).parent / "page"
 MAPBOX = "https://api.mapbox.com"
+SHOWN = 5  # ways by car: the map has room for more choices than a voice has
+QUARTER = timedelta(minutes=15)
+LEAVINGS = 9  # times to leave that are compared
+OWN = {"here", "home", "work", "my location"}  # the page knows these, not the map
+mimetypes.add_type("application/manifest+json", ".webmanifest")
+# Windows can have another idea of this one, and a browser won't run a script by any other name.
+mimetypes.add_type("text/javascript", ".js")
+mimetypes.add_type("font/woff2", ".woff2")
 POLICY = "; ".join([
     "default-src 'self'", f"script-src 'self' {MAPBOX}", f"style-src 'self' 'unsafe-inline' {MAPBOX}",
-    "worker-src blob:", "img-src 'self' data: blob:",
+    "worker-src blob:", f"img-src 'self' data: blob: {MAPBOX}",
     f"connect-src 'self' {MAPBOX} https://*.tiles.mapbox.com https://events.mapbox.com",
     "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'"])
 
@@ -39,16 +53,24 @@ class Switch(BaseModel):
     on: bool
 
 
+class Drive(BaseModel):
+    """One way by car that was found. leave_at: none for now."""
+    points: list[ask.Point] = Field(min_length=2, max_length=ask.MOST_STOPS + 2)
+    leave_at: datetime | None = None
+    arrive_by: datetime | None = None
+    stay_minutes: float = Field(0, ge=0, le=24 * 60)
+
+
 class Fixes(BaseModel):
     points: list[Fix] = Field([], max_length=MOST_POINTS)
     done: bool = False
 
 
 def create(planner, reader=None, map_token=None, watch=None, history=None, owners=frozenset(), access=None, owntracks=None,
-           now=lambda: datetime.now(ask.TBILISI)):
+           saved=None, now=lambda: datetime.now(ask.TBILISI)):
     """planner: planner.Planner. watch: watch.Watch. history: history.History. owners: the owner's logins.
     access: access.Access, on the public address: nobody gets anything without its word. owntracks: the address for the
-    OwnTracks app when it isn't the page's own, as the app can't sign in there."""
+    OwnTracks app when it isn't the page's own, as the app can't sign in there. saved: saved.Saved."""
     places = planner.places
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     say_problems(app)
@@ -80,27 +102,100 @@ def create(planner, reader=None, map_token=None, watch=None, history=None, owner
         lines = sorted({place.line for place in places.all if place.category == "metro" and place.line})
         return {"kinds": places.categories, "metro_lines": lines, "reads": reads(who(request, owners)),
                 "map_token": map_token, "transit": planner.transit is not None, "commutes": watch is not None,
-                "drives": history is not None, "owntracks": owntracks}
+                "drives": history is not None, "owntracks": owntracks, "saves": saved is not None}
 
     def reads(person):
         """A Claude plan is its owner's only. With an API key, everyone's sentences are read."""
         return reader is not None and (person == OWNER or not getattr(reader, "owners_only", False))
 
     @app.get("/api/places")
-    def find(q: str = ""):
-        return {"places": [{"name": place.name, "kind": place.category, "lat": place.lat, "lng": place.lng}
-                           for place in places.find(q[:100], most=6)]}
+    def find(q: str = "", lat: float = CENTRE[0], lng: float = CENTRE[1]):
+        moment = now()
+        return {"places": [card(place, moment) for place in places.find(q[:100], most=7, near=(lat, lng))]}
+
+    def card(place, moment):
+        """A place as the page shows it. ka: its Georgian name, when that isn't the one shown."""
+        return {"id": place.id, "name": place.name, "ka": "" if place.name_ka == place.name else place.name_ka,
+                "kind": place.category, "line": place.line, "lat": place.lat, "lng": place.lng,
+                "area": places.area(place.lat, place.lng) if place.category != "area" else "",
+                "hours": place.hours, "open": hours.state(place.hours, moment)}
+
+    @app.get("/api/around")
+    def around(kind: str, south: float, west: float, north: float, east: float):
+        if kind not in places.categories:
+            raise TrafficError(f"I don't know the kind of place \"{kind}\".", places.categories)
+        moment = now()
+        return {"places": [card(place, moment) for place in places.inside(kind, south, west, north, east)]}
+
+    @app.get("/api/place")
+    def one_place(id: str):
+        place = places.by_id.get(id)
+        if not place:
+            raise TrafficError("That place isn't on the map any more.")
+        return about(place, now())
+
+    def about(place, moment):
+        """Everything known of a place."""
+        house = places.near(place.lat, place.lng, 45, houses=True) if place.category not in ("area", "street", "address") else ()
+        told = {**card(place, moment), "address": house[0][1].name if house else "", "buses": [], "every": None}
+        if planner.transit:
+            told["buses"], metro = planner.transit.lines_at(place.lat, place.lng, 200 if place.category == "metro" else 300)
+            if place.category == "metro" and (line := metro.get(place.line.split(" (")[0])):
+                told["every"] = round(planner.transit.every(line, days.part(moment)) / 60)
+        return told
+
+    @app.get("/api/spot")
+    def spot(lat: float, lng: float, name: str = "", stop: bool = False):
+        """What's at a point of the map. name: what the map calls it, to find the same place here. stop: it's a bus stop."""
+        said, moment = plain(name[:100]), now()
+        close = places.near(lat, lng, 250 if said else 400)
+        known = [place for _, place in close if place.category != "area"]
+        place = next((one for one in known if said and said in (plain(one.name), plain(one.name_ka), plain(one.name_en))), None) \
+            or next((one for one in known if said and set(said.split()) & set(plain(f"{one.name} {one.name_ka}").split())), None)
+        house = places.near(lat, lng, 60, houses=True)
+        named = next((one.name for one in known if one.name != one.category), "") or places.area(lat, lng)
+        label = house[0][1].name if house else f"Near {named}" if named else f"{lat:.5f}, {lng:.5f}"
+        buses = planner.transit.lines_at(lat, lng, 30 if stop else 300)[0] if planner.transit else []
+        return {"label": label, "area": places.area(lat, lng), "buses": buses, "place": about(place, moment) if place else None}
+
+    @app.get("/api/reach")
+    def reach(lat: float, lng: float):
+        found = planner.engine.reach(ask.Point(lat=lat, lng=lng))
+        if not found:
+            raise TrafficError("No road starts there. Pick a spot nearer to one.")
+        return {"reach": [{"minutes": round(minutes), "area": found[minutes]} for minutes in sorted(found, reverse=True)]}
+
+    @cache
+    def network():
+        return planner.transit.network()
+
+    @app.get("/api/lines")
+    def lines():
+        if not planner.transit:
+            raise Unavailable("The metro and bus network isn't built yet: run scripts/build_transit.py.")
+        return network()
 
     @app.post("/api/read")
     def read(said: Said, request: Request):
         if not reads(who(request, owners)):
             raise Unavailable("Reading sentences needs Claude set up (README.md). Fill in the trip below.")
-        return reader.read(said.text, places.categories, now())
+        read = reader.read(said.text, places.categories, now())
+
+        def looked_up(text):
+            """The place a name means, for the page to show. What isn't known stays as it was said."""
+            try:
+                return ask.point(places, text).model_dump() if text and text.lower() not in OWN else None
+            except TrafficError:
+                return None
+        for stop in read["stops"]:
+            stop["any_of"] = [{"place": looked_up(one["place"]) or one["place"]} if "place" in one else one
+                              for one in stop["any_of"]]
+        return {**read, "places": {end: looked_up(read[end]) for end in ("origin", "destination")}}
 
     @app.post("/api/route")
     def route(asked: ask.Asked):
         query, moment = ask.query(places, asked), now()
-        found = planner.find(query, moment)
+        found, shut = planner.find(query, moment), hours.Shut(query, moment)
         body = told_as(query, found, moment)
         body["ends"] = [[p.lng, p.lat] for p in (query.origin, query.destination)]
         for shown, way in zip(body["ways"], found.ways):
@@ -109,33 +204,95 @@ def create(planner, reader=None, map_token=None, watch=None, history=None, owner
                 leg["line"] = () if way.live and one.kind == "drive" else planner.transit.line_of(one, planner.engine)
             shown["line"] = way.live.line if way.live else ()
             shown["jams"] = way.live.jams if way.live else ()
+            for told, visit in zip(shown["stops"], shut.times_on(way)):
+                told["open"] = hours.then(*visit)
+        passing = None
         for shown, option in zip(body["options"], found.car.options if found.car else ()):
             shown["legs"] = [seconds / 60 for seconds in (option.live or option.plan).legs]
             shown["stays"] = [query.stops[slot].stay_minutes for slot in option.plan.slots]
             shown["line"] = option.live.line if option.live else ()
             shown["jams"] = option.live.jams if option.live else ()
+            visits = shut.times(option.plan.stops, option.plan.slots, (option.live or option.plan).legs)
+            for told, visit in zip(shown["stops"], visits):
+                told["open"] = hours.then(*visit)
+            passing = passing or (visits[0][1] if visits else None)
+        # Closed ones are told of as they'll be about when they'd be passed.
+        body["shut"] = [card(place, passing or moment) for place in found.car.shut] if found.car else []
         return body
+
+    @app.post("/api/drive")
+    def drive(asked: Drive):
+        """More of one way by car: other roads for it, and how long it takes if one leaves earlier or later."""
+        provider, moment = planner.provider, now()
+        if provider is None:
+            return {"others": [], "times": []}
+        leave, arrive_by = ask.local(asked.leave_at), ask.local(asked.arrive_by)
+        first = max(leave - 2 * QUARTER, moment) if leave else moment
+        starts = [first] if first == moment else []
+        first += (datetime.min.replace(tzinfo=first.tzinfo) - first) % QUARTER
+        starts += [first + n * QUARTER for n in range(LEAVINGS - len(starts))]
+
+        def quietly(ask_it):  # an extra: without it the page is only a little poorer
+            try:
+                return ask_it()
+            except TrafficError:
+                return None
+        with ThreadPoolExecutor(5) as side:
+            roads = side.submit(quietly, lambda: provider.roads(asked.points, depart_at=None if arrive_by else leave, arrive_by=arrive_by))
+            lives = list(side.map(lambda at: quietly(lambda: provider.route(asked.points, depart_at=at)), starts))
+            roads = roads.result() or []
+        times = [{"at": at.astimezone(ask.TBILISI).isoformat(timespec="minutes"), "now": at == moment,
+                  "minutes": round(live.seconds / 60),
+                  "late": bool(arrive_by) and at + timedelta(seconds=live.seconds, minutes=asked.stay_minutes) > arrive_by}
+                 for at, live in zip(starts, lives) if live]
+        return {"others": [{"seconds": road.seconds, "legs": [leg / 60 for leg in road.legs], "line": road.line, "jams": road.jams}
+                           for road in roads], "times": times}
 
     if watch:
         commutes_of(app, planner, watch, owners)
     if history:
         drives_of(app, history, owners)
+    if saved:
+        saved_of(app, saved, owners)
     app.mount("/", StaticFiles(directory=PAGE))
+    app.add_middleware(GZipMiddleware, minimum_size=2000)  # the lines on the map are long
     return app
 
 
+def saved_of(app, saved, owners):
+    @app.get("/api/saved")
+    def all_saved(request: Request):
+        return saved.of(who(request, owners))
+
+    @app.post("/api/saved/places")
+    def save_place(new: NewPlace, request: Request):
+        return saved.add_place(who(request, owners), new)
+
+    @app.post("/api/saved/trips")
+    def save_trip(new: NewTrip, request: Request):
+        return saved.add_trip(who(request, owners), new)
+
+    @app.delete("/api/saved/{id}")
+    def unsave(id: str, request: Request):
+        return saved.remove(who(request, owners), id)
+
+
 def commutes_of(app, planner, watch, owners):
+    def told(one):
+        """With the trip itself, for the page to open it."""
+        return {**commute(one), "trip": one.model_dump(mode="json", include={"origin", "destination", "stops", "order"})}
+
     @app.get("/api/commutes")
     def all_of_them(request: Request):
-        return {"commutes": [commute(one) for one in watch.commutes.of(who(request, owners))]}
+        return {"commutes": [told(one) for one in watch.commutes.of(who(request, owners))]}
 
     @app.post("/api/commutes")
     def add(new: NewCommute, request: Request):
-        return commute(watch.commutes.add(who(request, owners), new, planner.places))
+        return told(watch.commutes.add(who(request, owners), new, planner.places))
 
     @app.post("/api/commutes/{id}")
     def turn(id: str, switch: Switch, request: Request):
-        return commute(watch.commutes.turn(who(request, owners), id, switch.on))
+        return told(watch.commutes.turn(who(request, owners), id, switch.on))
 
     @app.delete("/api/commutes/{id}")
     def remove(id: str, request: Request):

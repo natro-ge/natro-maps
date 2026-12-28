@@ -23,3 +23,15 @@ def test_big_matrices_go_in_parts_and_come_back_whole(tall, wide):
         return
     assert found[-1][-1] == pytest.approx(tall - 1 + (wide - 1) / 1000)
     assert found[0][-1] == pytest.approx((wide - 1) / 1000)
+
+
+def test_how_far():
+    area = {"type": "Polygon", "coordinates": []}
+
+    def answer(request):
+        asked = json.loads(request.content)["contours"]
+        return httpx.Response(200, json={"features": [{"properties": {"contour": one["time"]}, "geometry": area} for one in asked]})
+    engine = Valhalla("http://engine", httpx.Client(transport=httpx.MockTransport(answer)))
+    assert engine.reach(Point(lat=41.7, lng=44.8)) == {10: area, 20: area, 30: area}
+    lost = httpx.MockTransport(lambda request: httpx.Response(400, json={"error_code": 171, "error": "No suitable edges"}))
+    assert Valhalla("http://engine", httpx.Client(transport=lost)).reach(Point(lat=0, lng=0)) == {}

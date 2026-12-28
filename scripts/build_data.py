@@ -6,7 +6,7 @@
 - data/valhalla/area.osm.pbf: the same with a speed on each main road, for the map engine
 - data/valhalla/valhalla.json: our settings for it; it fills in the rest itself when it starts
 - data/valhalla/default_speeds.json: speeds for the small roads
-- data/places.db: the places a trip can stop at, areas and streets
+- data/places.db: the places a trip can stop at, areas, streets and house numbers
 - data/transit.db: the metro and bus lines (build_transit.py)
 """
 import collections
@@ -249,13 +249,38 @@ def whole_streets(parts):
     return rows
 
 
-def save(rows, target):
+def addresses(source, rows):
+    """Every house number with its street, whose English name is the nearest such street's."""
+    streets = {}
+    for _, category, _, lat, lng, _, georgian, english, *_ in rows:
+        if category == "street" and english:
+            streets.setdefault(georgian, []).append((lat, lng, english))
+    found = []
+    for thing in osmium.FileProcessor(source).with_locations():
+        number, street = thing.tags.get("addr:housenumber"), thing.tags.get("addr:street")
+        if not number or not street or thing.is_relation():
+            continue
+        if thing.is_node():
+            lat, lng = thing.lat, thing.lon
+        else:
+            corners = [node.location for node in thing.nodes if node.location.valid()]
+            if not corners:
+                continue
+            lat, lng = sum(c.lat for c in corners) / len(corners), sum(c.lon for c in corners) / len(corners)
+        known = min(streets.get(street, ()), key=lambda one: math.dist(one[:2], (lat, lng)), default=None)
+        found.append((number, street, known[2] if known else "", round(lat, 6), round(lng, 6)))
+    return found
+
+
+def save(rows, houses, target):
     part = target.with_name("part-" + target.name)
     part.unlink(missing_ok=True)
     db = sqlite3.connect(part)
     db.execute("CREATE TABLE places (id TEXT PRIMARY KEY, category TEXT, name TEXT, lat REAL, lng REAL, grp TEXT, "
                "name_ka TEXT, name_en TEXT, brand TEXT, line TEXT, hours TEXT)")
     db.executemany("INSERT INTO places VALUES (?,?,?,?,?,?,?,?,?,?,?)", rows)
+    db.execute("CREATE TABLE addresses (number TEXT, street TEXT, street_en TEXT, lat REAL, lng REAL)")
+    db.executemany("INSERT INTO addresses VALUES (?,?,?,?,?)", houses)
     db.commit()
     db.close()
     part.replace(target)
@@ -272,7 +297,9 @@ if __name__ == "__main__":
     print(f"{with_speeds(area, engine / 'area.osm.pbf'):6} roads with a speed of their own")
     settings(engine / "valhalla.json")
     rows = places(str(area))
-    save(rows, DATA / "places.db")
+    houses = addresses(str(area), rows)
+    save(rows, houses, DATA / "places.db")
+    print(f"{len(houses):6} house numbers")
     for category, count in collections.Counter(row[1] for row in rows).most_common():
         print(f"{count:6} {category}")
     build_transit.main(area)

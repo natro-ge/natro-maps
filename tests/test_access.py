@@ -33,7 +33,7 @@ def test_not_a_good_one(bad):
     assert ACCESS.login(bad) is None
 
 
-@pytest.mark.parametrize("path", ["/", "/app.js", "/api/setup", "/api/places?q=vake", "/api/drives", "/api/commutes"])
+@pytest.mark.parametrize("path", ["/", "/main.js", "/api/setup", "/api/places?q=vake", "/api/drives", "/api/commutes"])
 def test_nothing_without_signing_in(path, tmp_path):
     app = client(access=ACCESS, owners={"boss@example.com"}, history=History(None, None, tmp_path / "drives.db"))
     assert app.get(path).status_code == 403

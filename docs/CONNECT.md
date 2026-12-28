@@ -31,6 +31,7 @@ How Natro asks Natro Navigation. A contract: fields are only ever added (`tests/
 - `depart_at` or `arrive_by`, not both; neither is now. A time without a zone is Tbilisi's.
 - `modes`: what to compare. `car` (the default), `transit` (metro, bus and on foot), `park_ride` (by car to a metro station, and on from there).
 - `max_extra_minutes`: the most driving that all the stops together may add. By car only.
+- A place known to be closed when it would be passed is left out, unless every one of its kind is. `opening_hours` says what's known.
 
 The answer:
 

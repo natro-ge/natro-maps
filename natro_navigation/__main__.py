@@ -24,6 +24,7 @@ from natro_navigation.people import owners
 from natro_navigation.places import Places
 from natro_navigation.planner import Planner
 from natro_navigation.read import reader_from_env
+from natro_navigation.saved import Saved
 from natro_navigation.transit import Transit
 from natro_navigation.watch import Commutes, Watch
 
@@ -44,13 +45,14 @@ def main():
         print("No metro and bus network yet (scripts/build_transit.py): trips are by car only.")
     # The page draws the roads. Natro and the commutes only need the times.
     planner = Planner(places, engine, Mapbox.from_env(), transit)
-    drawing = Planner(places, engine, Mapbox.from_env(draw=True), transit)
+    drawing = Planner(places, engine, Mapbox.from_env(draw=True), transit, shown=web.SHOWN)
     watch, history = Watch(planner, Commutes()), History(engine, places)
     public = os.environ.get("MAPBOX_TOKEN", "")
     parts = (drawing, reader_from_env(), public if public.startswith("pk.") else None, watch, history, owners())
-    apps = [(web.create(*parts), page)]
+    saved = Saved()
+    apps = [(web.create(*parts, saved=saved), page)]
     if access:
-        apps.append((web.create(*parts, access, os.environ.get("NATRO_NAVIGATION_OWNTRACKS")), access_port))
+        apps.append((web.create(*parts, access, os.environ.get("NATRO_NAVIGATION_OWNTRACKS"), saved), access_port))
     if token := os.environ.get("NATRO_NAVIGATION_TOKEN"):
         apps.append((connect.create(planner, token, watch), connector))
     else:

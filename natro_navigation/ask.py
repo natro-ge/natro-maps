@@ -62,7 +62,8 @@ def point(places, given):
     first, comma, town = given.rpartition(",")
     around = places.find(town)[:1] if comma else []
     near = {"near": (around[0].lat, around[0].lng)} if around else {}
-    matches = (places.find(given) or places.find(bare(first if around else given), **near)
+    matches = (places.find(given) or around and places.find(first, **near)
+               or places.find(bare(first if around else given), **near)
                or places.find(bare(first if around else given, STREET_WORDS), **near))
     if not matches:
         raise TrafficError(f"I don't know a place called \"{given}\". Give the area, a street or a known place by it, "
