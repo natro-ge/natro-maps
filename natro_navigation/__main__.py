@@ -15,6 +15,7 @@ import uvicorn
 
 from natro_navigation import connect, web
 from natro_navigation.access import PORT as access_port, Access
+from natro_navigation.bus_history import BusHistory
 from natro_navigation.buses import Buses
 from natro_navigation.cli import load_env
 from natro_navigation.engine import Valhalla
@@ -52,6 +53,8 @@ def main():
     parts = (drawing, reader_from_env(), public if public.startswith("pk.") else None, watch, history, owners())
     # One for both pages, so whatever's looked at is fetched once.
     saved, buses = Saved(), Buses.from_env()
+    if passes := BusHistory.from_env(buses):
+        buses.history = passes
     apps = [(web.create(*parts, saved=saved, buses=buses), page)]
     if access:
         apps.append((web.create(*parts, access, os.environ.get("NATRO_NAVIGATION_OWNTRACKS"), saved,
@@ -61,7 +64,7 @@ def main():
     else:
         print("No NATRO_NAVIGATION_TOKEN in .env: Natro can't ask.")
     stop = threading.Event()
-    for work in ([watch] if planner.provider else []) + [history] + ([buses] if buses else []):
+    for work in ([watch] if planner.provider else []) + [history] + [one for one in (buses, passes) if one]:
         threading.Thread(target=work.run, args=(stop,), daemon=True).start()
     print(f"Natro Navigation is at http://127.0.0.1:{page}", flush=True)
     try:

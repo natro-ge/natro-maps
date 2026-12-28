@@ -1,7 +1,8 @@
 """Rustavi's buses: their lines, stops and timetables, the next ones at a stop, and where each bus is now.
 
 The lines and timetables are fetched once a night and kept on this disk, so they work when the city's server doesn't.
-What's live is fetched only while someone looks at it, once for everyone who does (bus_api.py).
+What's live is fetched while someone looks at it, once for everyone who does (bus_api.py), and all day long where the
+history is collected (bus_history.py).
 
 Timetables are in minutes from the midnight their day began at, and run past 24:00: the day ends at 4 in the morning.
 """
@@ -134,6 +135,7 @@ class Buses:
         self.api, self.clock, self.now = api, clock, now
         self.path = Path(path or os.environ.get("NATRO_NAVIGATION_BUSES") or DEFAULT_PATH)
         self.shared, self.seen = Shared(clock), {}
+        self.history = None  # a bus_history.BusHistory, which is told of every look
         self.guide = Guide()
         if self.path.exists():
             try:
@@ -254,7 +256,7 @@ class Buses:
             raise Unavailable("The bus timetables are being fetched for the first time. Try again in a few minutes.")
         return self.guide
 
-    def _today(self):
+    def today(self):
         """The day whose timetable is on, and the minutes since its midnight."""
         now = self.now().astimezone(TBILISI)
         day = (now - timedelta(hours=DAY_ENDS)).date()
@@ -283,13 +285,15 @@ class Buses:
         return times[number] if times else []
 
     def _hours(self, pattern, day):
-        """The first and the last bus of a day, from the first stop."""
+        """The first and the last bus of a day from the first stop, and the least and most minutes between two."""
         first = self._times(pattern, day, 0)
-        return {"first": first[0], "last": first[-1]} if first else {"first": None, "last": None}
+        gaps = [b - a for a, b in zip(first, first[1:])]
+        return {"first": first[0] if first else None, "last": first[-1] if first else None,
+                "every": [min(gaps), max(gaps)] if gaps else None}
 
     def overview(self):
         """Every line and stop, as the map and the list of lines need them."""
-        guide, (day, _) = self._ready(), self._today()
+        guide, (day, _) = self._ready(), self.today()
         lines = [{"id": line.id, "number": line.number, "name": line.name, "ka": line.name_ka, "patterns": [
             {"id": one.id, "line": one.line, **self._to(line, one), **self._hours(one, day)} for one in line.patterns]}
             for line in sorted(guide.lines.values(), key=lambda line: order(line.number))]
@@ -299,7 +303,7 @@ class Buses:
 
     def line(self, id):
         """A line up close: its stops in order and today's times at each."""
-        line, (day, minute) = self._ready().lines.get(id), self._today()
+        line, (day, minute) = self._ready().lines.get(id), self.today()
         if not line:
             raise TrafficError("That bus isn't on the city's list any more.")
         directions = []
@@ -308,7 +312,9 @@ class Buses:
             directions.append({"id": one.id, "line": one.line, **self._to(line, one), **self._hours(one, day),
                                "stops": [{**self._stop(stop), "at": round(track.at(metres), 3)}
                                          for stop, metres in zip(one.stops, track.stops)],
-                               "times": times or [[] for _ in one.stops], "table": bool(one.times)})
+                               "times": times or [[] for _ in one.stops], "table": bool(one.times),
+                               "tomorrow": [next(iter(self._times(one, day + timedelta(days=1), number)), None)
+                                            for number in range(len(one.stops))]})
         return {"id": id, "number": line.number, "name": line.name, "ka": line.name_ka, "directions": directions,
                 "day": day.isoformat(), "minute": int(minute), "old": self._old(line.at), "version": self.guide.version}
 
@@ -348,7 +354,7 @@ class Buses:
             f"/v2/stops/{id}/arrival-times", locale="en", ignoreScheduledArrivalTimes="false"))
         age = self.shared.age(kept)
         live = age is not None and age < SOON
-        day, minute = self._today()
+        day, minute = self.today()
         coming = [told for one in kept.value if (told := self._coming(one, age, minute))] if live else []
         have = {(one["line"], one["pattern"]) for one in coming}
         by_table, tomorrow = {}, []
@@ -406,11 +412,8 @@ class Buses:
         told = {line: self._positions(line, LINE_EVERY)} if line else {}
         waits = [LINE_EVERY if told[line]["failing"] else LINE_EVERY - told[line]["age"]] if line else []
         if everything:
-            # The oldest news first, and none that's just been refused.
             others = [id for id, one in guide.lines.items() if one.patterns and id != line]
-            kept = {id: self.shared.peek(("line", id)) for id in others}
-            ready = sorted((id for id in others if kept[id].not_before <= self.clock()),
-                           key=lambda id: -1 if kept[id].at is None else kept[id].at)
+            ready = self._oldest(others)
             told |= {id: self._positions(id, ALL_EVERY) for id in ready[:AT_ONCE]}
             failed = any(told[id]["failing"] for id in ready[:AT_ONCE])
             told |= {id: self._positions(id) for id in others if id not in told}
@@ -418,10 +421,22 @@ class Buses:
             waits.append(0.3 if missing and not failed else 5)
         return {"version": guide.version, "lines": told, "again": round(max(min(waits, default=LINE_EVERY), 0.3), 1)}
 
+    def look(self, ids):
+        """Fetches the one of these lines whose news is oldest, if it's old enough."""
+        for id in self._oldest(ids)[:1]:
+            self._positions(id, ALL_EVERY)
+
+    def _oldest(self, ids):
+        """The oldest news first, and none that's just been refused."""
+        kept = {id: self.shared.peek(("line", id)) for id in ids}
+        return sorted((id for id in ids if kept[id].not_before <= self.clock()),
+                      key=lambda id: -1 if kept[id].at is None else kept[id].at)
+
     def _positions(self, id, every=None):
         """every: none to take what's there. stamp: tells one fetch from the next, in seconds."""
         key = "line", id
-        kept = self.shared.get(key, every, lambda: self._fetch_positions(id, every == LINE_EVERY)) if every else self.shared.peek(key)
+        kept = self.shared.get(key, every, lambda: self._fetch_positions(id, every == LINE_EVERY)) if every \
+            else self.shared.peek(key)
         age = self.shared.age(kept)
         there = kept.value if age is not None and age < GONE else []
         return {"age": None if age is None else round(age, 1), "failing": kept.failing, "buses": there,
@@ -432,7 +447,7 @@ class Buses:
         said = self.api.get(f"/v3/routes/{id}/positions", hurry,
                             patternSuffixes=",".join(sorted(one.id for one in line.patterns)))
         now, before, found = self.clock(), self.seen.get(id, {}), {}
-        told = []
+        told, passed = [], []
         for pattern in line.patterns:
             track = self.guide.track(line, pattern)
             for bus in said.get(pattern.id) or ():
@@ -448,11 +463,14 @@ class Buses:
                 stands = was and (here[0] - was["here"][0]) ** 2 + (here[1] - was["here"][1]) ** 2 <= MOVED ** 2
                 found[key] = {"metres": metres, "seen": now, "here": was["here"] if stands else here,
                               "since": was["since"] if stands else now}
+                passed.append((pattern, track, bus["vehicleId"], metres))
                 told.append({"id": bus["vehicleId"], "pattern": pattern.id, "lat": bus["lat"], "lng": bus["lon"],
                              "at": None if metres is None else round(track.at(metres), 4), "heading": bus.get("heading"),
                              "next": None if metres is None else track.next(metres, bus.get("nextStopId")),
                              "still": round(now - found[key]["since"])})
         self.seen[id] = found
+        if self.history:
+            self.history.saw(line, passed, self.now().timestamp())
         return told
 
 

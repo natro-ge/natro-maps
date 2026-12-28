@@ -246,6 +246,7 @@ def test_one_line_failing_leaves_the_others(kept):
     assert [one["id"] for one in lines["20"]["patterns"]] == ["1:01", "0:01"] and lines["5"]["patterns"][0]["round"]
     assert [one["town"] for one in lines["20"]["patterns"]] == ["Tbilisi", "Rustavi"] and lines["5"]["patterns"][0]["town"] == ""
     assert lines["5"]["patterns"][0]["first"] == 6 * 60 + 35 and lines["5"]["patterns"][0]["last"] == 20 * 60 + 35
+    assert lines["5"]["patterns"][0]["every"] == [192, 216]  # the sample has every eighth or so
     assert "timetables" not in json.dumps(buses.line(TEN)) and buses.line(TEN)["directions"] == []
     with pytest.raises(TrafficError):
         buses.line("1:R0")
@@ -295,6 +296,10 @@ def test_the_days_timetable(kept):
         told = City(datetime(2026, 12, day, hour, tzinfo=TBILISI) if day < 32 else
                     datetime(2027, 1, day - 31, hour, tzinfo=TBILISI)).buses(kept).line(TWENTY)
         return told["day"], len(told["directions"][0]["times"][0])
+    # Each stop has the same buses in the same order, so the page can say when one of them gets to each.
+    five = City().buses(kept).line(FIVE)["directions"][0]
+    assert all(list(bus) == sorted(bus) for bus in zip(*five["times"], strict=True))
+    assert five["tomorrow"][0] == 6 * 60 + 35 and five["tomorrow"] == [stop[0] for stop in five["times"]]
     assert last(28) == ("2026-12-28", 14) and last(28 + 5) == ("2027-01-02", 10)  # a Saturday
     # At 1 in the morning it's still the day before's.
     assert last(29, 1) == ("2026-12-28", 14)

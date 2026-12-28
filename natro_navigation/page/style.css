@@ -117,7 +117,7 @@ input.pill { width: 214px; padding: 0 9px 0 12px; }
 select option { background: var(--p); color: var(--ink); font-weight: 400; }
 
 @media (hover: hover) {
-  .row:is(button, li):hover, .pick:not(:disabled):hover, .plain-icon:hover, .quiet:hover, .side:hover, .text:hover, .pill:hover, .menu button:hover, #chips button:hover, #corner button:hover, #tools button:hover, .switch:hover, .add:hover { background: var(--hi); }
+  .row:is(button, li):hover, .pick:not(:disabled):hover, .plain-icon:hover, .quiet:hover, .side:hover, .clocks button:hover, .text:hover, .pill:hover, .menu button:hover, #chips button:hover, #corner button:hover, #tools button:hover, .switch:hover, .add:hover { background: var(--hi); }
   .main:hover, .directions:hover { background: color-mix(in oklab, var(--acc) 88%, var(--ink)); }
 }
 .main:active, .directions:active, .side:active, .quiet:active { transform: scale(.98); }
@@ -338,10 +338,17 @@ body:not([data-panel=home], [data-panel=kind], [data-panel=place]) #chips, .star
 .calls .row::before { content: ""; position: absolute; left: 25px; top: 0; bottom: 0; width: 4px; background: var(--bus); }
 .calls li:first-child .row::before { top: 50%; } .calls li:last-child .row::before { bottom: 50%; }
 .segments.wide { width: 100%; } .segments.wide button { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 8px; }
-.table { width: 100%; margin-top: 6px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.table tr { border-top: 1px solid var(--line); } .table th { width: 40px; padding: 6px 0; text-align: left; vertical-align: top; font-weight: 700; }
-.table td { display: flex; flex-wrap: wrap; gap: 2px 4px; padding: 5px 0; } .table span { min-width: 30px; padding: 1px 4px; border-radius: 6px; text-align: center; }
-.table .past { color: var(--soft); } .table .next { background: var(--bus); color: var(--p); font-weight: 700; }
+/* A line's departures: the next four, then the whole day in the same buttons */
+.departures { display: flex; flex-direction: column; align-items: flex-start; padding: 8px 16px; }
+.departures h3 { margin: 10px 0 6px; font-size: 13px; font-weight: 600; color: var(--soft); }
+.departures > .text { margin-top: 4px; }
+.clocks { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 6px; width: 100%; font-variant-numeric: tabular-nums; }
+.soft + .clocks { grid-template-columns: repeat(4, 1fr); margin-top: 10px; }
+.clocks button { min-height: 40px; padding: 4px 2px; border: 1px solid var(--line); border-radius: 10px; text-align: center; }
+.clocks b, .clocks small { display: block; line-height: 1.3; } .soft + .clocks button { min-height: 54px; } .soft + .clocks b { font-size: 17px; }
+.clocks .past, .due.past b { color: var(--soft); } .clocks .past b { font-weight: 400; }
+.clocks [aria-pressed=true] { border-color: var(--acc); background: var(--hi); } .clocks [aria-pressed=true] :is(b, small) { color: var(--acc); font-weight: 600; }
+.calls .due b { font-size: 15px; } .due .coming { display: flex; justify-content: flex-end; gap: 4px; color: var(--bus); }
 .tag { display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px 0 9px; border-radius: 11px; background: var(--p); color: var(--ink); box-shadow: var(--shadow); font: 600 14px/1 Figtree, sans-serif; white-space: nowrap; font-variant-numeric: tabular-nums; z-index: 1; }
 .tag:hover, .tag:focus-visible { z-index: 5; }
 .tag:not(:disabled):hover { background: var(--hi); }

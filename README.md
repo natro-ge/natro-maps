@@ -30,7 +30,7 @@ A map to look places up on, with the trip planner inside it. It works the same o
 - **Roads.** The chosen road is blue, orange and red where it's slow, with the minutes each jam costs. A click on a jam or a step shows that part of the way. "Compare 3 routes" lists different roads with the same stops, and draws the ones you tick. With a mouse, pull the road onto another street, or drag the start, the end or a stop. On a phone, press and hold the map: "Drive through here".
 - **Kept fresh.** A trip that starts now is checked again every 5 minutes while it's open. If something is at least 3 minutes quicker by then, it says so. It never switches by itself.
 - **Right-click the map** (on a phone, press and hold) to go there, start there, stop there, see how far you get in 30 minutes, save it or measure from it. The ruler button measures too: click to add points, drag to move them, right-click (or hold) to remove them.
-- **Rustavi's buses.** The Buses button lists every line and the stops near you; "bus 5" or a stop's name in the search box works too. A stop shows its next buses, each marked live or scheduled. A line shows its stops, today's timetable and its buses moving on the map. Tap a bus to follow it. Stops and lines can be shared by link.
+- **Rustavi's buses.** The Buses button lists every line and the stops near you; "bus 5" or a stop's name in the search box works too. A stop shows its next buses, each marked live or scheduled. A line shows how often it runs, its next departures, when that bus gets to each stop, and its buses moving on the map. Tap another departure to see its arrivals. Tap a bus to follow it. Stops and lines can be shared by link.
 - **Layers.** Satellite, live traffic on the main roads, only the jams, metro and bus lines, all of Rustavi's buses live, light and dark.
 - **Saved.** Home, work, places and trips are kept on the server, each person's own. What you looked for lately stays in the browser.
 - **Warnings.** The bell on a trip: it's checked before you leave, and you hear of it only when it's at least 10 minutes worse than usual (you can change that), from Natro or on the open page.
@@ -40,9 +40,15 @@ Only this computer can open it. `tailscale serve --bg 8093` passes it on to ever
 
 ## Rustavi's buses
 
-Put the key of the city's bus server in `.env` as `RUSTAVI_BUS_KEY` and restart. The lines and timetables are fetched each night after 4:00 into `data/buses.json`, one request a second at most, and go on working when the server doesn't. The first time takes about 3 minutes. Where the buses are is asked only while someone looks: every 10 seconds for the line that's open, every 30 for all of them, once for everyone. Without a key there are no buses on the page, and the rest is the same.
+Put the key of the city's bus server in `.env` as `RUSTAVI_BUS_KEY` and restart. The lines and timetables are fetched each night after 4:00 into `data/buses.json`, one request a second at most, and go on working when the server doesn't. The first time takes a few minutes. Where the buses are is asked only while someone looks: every 10 seconds for the line that's open, every 30 for all of them, once for everyone. Without a key there are no buses on the page, and the rest is the same.
 
 The key is the one in the city's own bus website, so it may stop working without notice.
+
+`RUSTAVI_BUS_HISTORY=1` collects when each bus passes each stop, into `data/bus_history.db`, to learn usual delays and slow streets from later. It looks at every line each half minute while its buses run, whether or not someone has the page open. Put it on one computer only, the one that's always on. To see what there is:
+
+    uv run python -m natro_navigation.bus_history
+
+It says how many of the timetable's passes were seen each day, and how long nobody could look. A pass is right to some 10 or 20 seconds. Nothing on the page uses it yet.
 
 ## Metro and bus times in trips
 

@@ -33,6 +33,7 @@ cd ~/natro-navigation && cp .env.example .env && chmod 600 .env && nano .env
 | `NATRO_NAVIGATION_TOKEN` | A new secret (`openssl rand -hex 32`), and the same one in Natro's `.env` |
 | `CLAUDE_CODE_OAUTH_TOKEN` | For the sentence box on your plan: the same one as in Natro's `.env`, from `claude setup-token`. It lasts a year; renew it in both. Yours only: friends don't get the box unless there's an `ANTHROPIC_API_KEY` instead |
 | `RUSTAVI_BUS_KEY` | The same as on the PC, for Rustavi's buses |
+| `RUSTAVI_BUS_HISTORY` | `1`, here and not on the PC: collects when the buses pass their stops |
 | `NATRO_NAVIGATION_OWNER` | Your Tailscale login, so your phone counts as you. Needed when the VPS joined Tailscale with a tag |
 | `VALHALLA_USER` | What `echo "$(id -u):$(id -g)"` says |
 | `VALHALLA_MEMORY`, `VALHALLA_THREADS` | `700m` and `2` |
@@ -88,4 +89,4 @@ To take it off: `sudo systemctl disable --now natro-navigation natro-navigation-
 
 Off for everyone until they turn it on under My drives. The page records while it's open with the screen on. OwnTracks records in the background: HTTP mode, with the address My drives shows. What the drives show reaches the map engine each night at about 04:10; to do it now, `sudo systemctl start natro-navigation-learn`.
 
-Back up `data/private/`: the saved places, warnings and drives are nowhere else.
+Back up `data/private/`: the saved places, warnings and drives are nowhere else. The same goes for `data/bus_history.db`: a day that's lost can't be collected again.

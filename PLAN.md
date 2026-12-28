@@ -8,7 +8,7 @@ Still open:
 - **How good Mapbox is here.** It has live traffic and sees the morning peak (checked late on 2026-12-25 and in the peak on Monday 2026-12-28). Not yet compared with Google Maps or your own drives.
 - **On a real phone:** recording a drive from the page and from OwnTracks has been tried only with made-up GPS.
 - **Metro and bus times in trips are estimates.** The real intervals of the lines you use go into `natro_navigation/timetable.json`.
-- **Rustavi's buses.** The guide and the live buses are built and on the VPS (2026-12-28). Next, in this order: trips by the real timetable, a history of when buses pass their stops, and what can be built on that (last-bus warnings, usual delays, slow streets). There's no written word on how much one may ask the city's server, and its key is the public website's: ask the city for both.
+- **Rustavi's buses.** The guide and the live buses are built and on the VPS (2026-12-28). Since the same day the VPS also collects when each bus passes each stop (`bus_history.py`). Next: trips by the real timetable, then what can be built on 3 or 4 weeks of that history (last-bus warnings, usual delays, slow streets). There's no written word on how much one may ask the city's server, and its key is the public website's: ask the city for both.
 - **Natro's history.** She keeps her replies, so a spoken "45 minutes" from Mapbox is kept there. The tool's own result isn't logged, and heads-ups have no times in them. Decide before friends use it.
 - **City-wide jams from buses** stay off until Tbilisi Transport Company agrees. Nobody has asked them yet.
 
@@ -97,6 +97,7 @@ Turn-by-turn driving is handed to Google Maps by link, as Natro does now. Mapbox
 | `natro_navigation/transit.py` | Metro, bus and walking search over a network built from OSM |
 | `natro_navigation/timetable.json`, `days.py` | How often lines run; working days, holidays and hours |
 | `natro_navigation/buses.py`, `bus_api.py`, `track.py` | Rustavi's buses: the guide kept on disk and what's live; asking the city's server gently; where a bus is along its line |
+| `natro_navigation/bus_history.py` | When each bus passed each stop, kept with the day's timetable and the times nobody looked |
 | `natro_navigation/planner.py` | Car, metro and bus, and park and ride, compared |
 | `natro_navigation/watch.py`, `saved.py` | Saved commutes and heads-ups; each person's places and trips |
 | `natro_navigation/history.py`, `learn.py` | GPS trips to road speeds to weekly patterns; those into the engine each night |

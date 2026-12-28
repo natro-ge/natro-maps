@@ -17,6 +17,7 @@ const day = iso => new Date(`${iso}T12:00`).toLocaleDateString("en-GB", { day: "
 const oldWords = old => old && h("p", { class: "tip" }, `The timetable is from ${day(old)}. The city's system hasn't given a newer one.`);
 const row = ({ key, before, label, note, georgian, after, does }) => h(does ? "button" : "div", { ...(does && { type: "button", onclick: doing(does) }), class: "row", "data-key": key },
   before, h("span", { class: "two" }, h("b", {}, label), georgian && h("small", {}, ka(georgian)), note && h("small", {}, note)), after);
+const often = ([least, most]) => least === most ? `Every ${most} min` : `Every ${least} to ${most} min`;
 const openLine = (id, pattern, stop) => open("bus-line", { id, pattern, stop });
 const openStop = id => open("bus-stop", { id });
 
@@ -65,7 +66,7 @@ function line(one) {
   const [first] = one.patterns;
   if (!first) return row({ key: one.id, before: number(one.number), label: one.name, georgian: one.ka, note: "The city's system gives no data for this line" });
   return row({ key: one.id, before: number(one.number), label: one.name, georgian: one.ka, does: () => openLine(one.id),
-    after: h("span", { class: "tail due" }, first.first === null ? "Not today" : [h("b", {}, time(first.first)), h("small", {}, `to ${time(first.last)}`)]) });
+    after: h("span", { class: "tail due" }, first.first === null ? "Not today" : [h("b", {}, first.every ? often(first.every) : "Once today"), h("small", {}, first.every ? `${time(first.first)} to ${time(first.last)}` : `at ${time(first.first)}`)]) });
 }
 
 /* A stop: what comes next, asked again while it's looked at. data: { id, told, failed } */
@@ -117,7 +118,8 @@ panel("bus-stop", {
   },
 });
 
-/* A line. data: { id, pattern: which way, stop: whose times to show, told, failed } */
+/* A line. data: { id, pattern: which way, stop: where one gets on, trip: which departure was chosen, all: every one of
+   them is shown, told, got: when that came, failed } */
 const way = data => data.told?.directions.find(one => one.id === data.pattern) || data.told?.directions[0];
 let lineNow = null;
 function paintLine() {
@@ -140,6 +142,7 @@ async function learnLine(data) {
   if (data.told) return showLine(data);
   try {
     [data.told] = await Promise.all([call(`/api/buses/line?id=${encodeURIComponent(data.id)}`), guide()]);
+    data.got = Date.now();
     if (under(top().name) && top().data === data) showLine(data, top().name === "bus-line");
   } catch (e) { data.failed = e.message; }
   if (top().data === data) redraw();
@@ -152,18 +155,17 @@ panel("bus-line", {
     const { told, failed } = data, one = way(data);
     if (!told) return failed ? [head("Bus"), wrong(failed)] : bones();
     if (!one) return [top1(told, told), h("p", { class: "words" }, "The city's system gives no data for this line.")];
-    const from = Math.max(one.stops.findIndex((stop, i) => stop.id === data.stop && i < one.stops.length - 1), 0), times = one.times[from], next = new Set(busesOf(data.id, one.id).map(bus => bus.told?.next));
+    const from = Math.max(one.stops.findIndex((stop, i) => stop.id === data.stop && i < one.stops.length - 1), 0), trip = tripOf(data, one.times[from]), next = new Set(busesOf(data.id, one.id).map(bus => bus.told?.next));
     return [top1(told, one),
       told.directions.length > 1 && h("div", { class: "words" }, h("div", { class: "segments wide", role: "group", "aria-label": "Which way" }, told.directions.map(way => h("button", { type: "button", "data-key": way.id, "aria-pressed": String(way === one),
-        onclick: () => { data.pattern = way.id; data.stop = null; showLine(data, true); redraw("bus-line"); } }, `To ${way.town || way.to}`)))),
+        onclick: () => { data.pattern = way.id; data.stop = data.trip = null; showLine(data, true); redraw("bus-line"); } }, `To ${way.town || way.to}`)))),
       h("ul", { class: "facts" }, h("li", {}, icon("bus"), h("span", { role: "status" }, nowWords(data.id, one.id))),
-        h("li", {}, icon("clock"), h("span", {}, one.first !== null ? `First at ${time(one.first)}, last at ${time(one.last)}` : one.table ? "No buses today" : "The city gives no timetable for this line"))),
+        h("li", {}, icon("clock"), h("span", {}, one.every ? `${often(one.every)}, ${time(one.first)} to ${time(one.last)}` : one.first !== null ? `Once today, at ${time(one.first)}` : one.table ? "No buses today" : "The city gives no timetable for this line"))),
+      one.times[from].length > 0 && departures(data, one, from, trip),
       h("div", { class: "acts" }, h("button", { type: "button", class: "side", "data-key": "share", onclick: doing(() => share({ line: { id: data.id, pattern: one.id } }, `Bus ${told.number}`)) }, icon("share"), "Share this line")),
-      times.length > 0 && h("details", { class: "words", open: data.table, ontoggle: e => { data.table = e.target.open; } }, h("summary", { "data-key": "table" }, "Today's timetable"),
-        h("p", { class: "soft" }, `From ${one.stops[from].name}. It doesn't allow for traffic.`), table(times, told.minute)),
-      h("div", { class: "title" }, h("h2", {}, `${one.stops.length} stops`)),
-      h("ol", { class: "calls" }, one.stops.map((stop, i) => h("li", {}, row({ key: `stop-${i}`, before: h("i", { class: stop.id === data.stop ? "here" : "" }), label: stop.name, georgian: stop.ka, does: () => openStop(stop.id),
-        after: next.has(i) && h("span", { class: "tail coming" }, icon("bus", 16), "Bus coming") })))), oldWords(told.old)];
+      h("div", { class: "title" }, h("h2", {}, `${one.stops.length} stops`), trip >= 0 && h("span", { class: "soft" }, `Arrivals of the ${time(one.times[from][trip])} bus`)),
+      h("ol", { class: "calls" }, one.stops.map((stop, i) => { const at = one.times[i][trip]; return h("li", {}, row({ key: `stop-${i}`, before: h("i", { class: stop.id === data.stop ? "here" : "" }), label: stop.name, georgian: stop.ka, does: () => openStop(stop.id),
+        after: (at !== undefined || next.has(i)) && h("span", { class: `tail due${at < nowOf(data) ? " past" : ""}` }, at !== undefined && h("b", {}, time(at)), next.has(i) && h("small", { class: "coming" }, icon("bus", 14), "Bus near now")) })); })), oldWords(told.old)];
   },
 });
 const top1 = (told, one) => h("header", { class: "place-head bus-head" }, number(told.number, true), h("div", {}, h("h2", {}, one.to ? heading(one) : told.name), (one.to_ka || !one.to && told.ka) && h("p", { class: "ka", lang: "ka" }, one.to_ka || told.ka)));
@@ -174,10 +176,21 @@ function nowWords(line, pattern) {
   if (!news || news.age === null) return "Looking for its buses";
   return count ? `${count} ${count === 1 ? "bus" : "buses"} on the way now` : "No bus is on the way right now";
 }
-function table(times, now) {
-  const hours = Map.groupBy(times, one => Math.floor(one / 60)), next = times.find(one => one >= now);
-  return h("table", { class: "table" }, h("tbody", {}, [...hours].map(([hour, all]) => h("tr", {}, h("th", { scope: "row" }, String(hour % 24).padStart(2, "0")),
-    h("td", {}, all.map(one => h("span", { class: one === next ? "next" : one < now ? "past" : "", title: one === next ? "The next one" : null }, String(one % 60).padStart(2, "0"))))))));
+/* The minute it is, on the day the timetable is for */
+const nowOf = data => data.told.minute + Math.floor((Date.now() - data.got) / 60000);
+/* Which departure the stops show their times for: the chosen one or the next, or -1 when none is left */
+const tripOf = (data, times) => data.trip ?? times.findIndex(one => one >= nowOf(data));
+const wait = minutes => minutes < 1 ? "now" : minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60}` : ""}`;
+function departures(data, one, from, trip) {
+  const times = one.times[from], now = nowOf(data), next = times.findIndex(at => at >= now), first = one.tomorrow[from];
+  const button = (i, note) => h("button", { type: "button", "data-key": `${note ? "next" : "at"}-${i}`, "aria-pressed": String(i === trip), class: times[i] < now ? "past" : "", onclick: () => { data.trip = i; redraw("bus-line"); } },
+    h("b", {}, time(times[i])), note && h("small", {}, note));
+  const parts = [["Morning", 0, 12], ["Afternoon", 12, 18], ["Evening", 18, 99]].map(([name, start, end]) => [name, times.flatMap((at, i) => at >= start * 60 && at < end * 60 ? [i] : [])]);
+  return h("section", { class: "departures" }, h("h2", {}, "Next departures"), h("p", { class: "soft" }, `From ${one.stops[from].name}, by the timetable`),
+    next < 0 ? h("p", {}, `No more today.${first === null ? "" : ` The first one tomorrow is at ${time(first)}.`}`)
+      : h("div", { class: "clocks" }, times.slice(next, next + 4).map((at, i) => button(next + i, wait(at - now)))),
+    h("button", { type: "button", class: "text", "data-key": "all", "aria-expanded": String(!!data.all), onclick: () => { data.all = !data.all; redraw("bus-line"); } }, data.all ? "Hide the whole day" : `The whole day: ${times.length} departures`),
+    data.all && parts.flatMap(([name, all]) => all.length > 0 && [h("h3", {}, name), h("div", { class: "clocks" }, all.map(i => button(i)))]));
 }
 
 /* One bus, with the map staying on it. data: { key, line, pattern, told: its line } */
