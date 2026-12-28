@@ -2,12 +2,10 @@
 
 ## Status (2026-12-28)
 
-**Milestones 1 to 5 are built, and it runs on the VPS** since 2026-12-28, for everyone on your Tailscale network. The code is in the private repo `natro-ge/natro-navigation`. `start.cmd` still starts it all on the PC. It was called Natro Traffic until then.
+**Milestones 1 to 5 are built, and it runs on the VPS** since 2026-12-28, for everyone on your Tailscale network. Natro there uses it too. The code is in the private repo `natro-ge/natro-navigation`. `start.cmd` still starts it all on the PC. It was called Natro Traffic until then.
 
 Still open:
-- **Natro on the VPS can't use it yet.** Her part is committed on her `traffic` branch. It needs merging into `dev`, deploying with six earlier commits that aren't on the VPS either, and `NATRO_NAVIGATION_TOKEN` in her `.env`.
 - **HTTPS on Tailscale** is off. Without it a phone won't give the page its location, so "Use my location" and recording from the page don't work there. OwnTracks doesn't need it.
-- **The sentence box is off on the VPS** until it has a `claude setup-token` token.
 - **How good Mapbox is here.** It has live traffic and sees the morning peak (checked late on 2026-12-25 and in the peak on Monday 2026-12-28). Not yet compared with Google Maps or your own drives.
 - **On a real phone:** recording a drive from the page and from OwnTracks has been tried only with made-up GPS.
 - **Metro and bus times are estimates.** The real intervals of the lines you use go into `natro_navigation/timetable.json`.
@@ -104,7 +102,7 @@ Turn-by-turn driving is handed to Google Maps by link, as Natro does now. Mapbox
 | `natro_navigation/__main__.py`, `start.cmd` | Everything in one process; one click on Windows |
 | `scripts/build_data.py`, `build_transit.py`, `docs/CONNECT.md`, `deploy/`, `tests/` | Data build, contract, server files, tests |
 
-## Changes in Natro: `C:\Users\Tuxa\Desktop\projects\natro` (done, on the `traffic` branch)
+## Changes in Natro: `C:\Users\Tuxa\Desktop\projects\natro` (done, in `dev` and on the VPS)
 
 - **New `server/natro_agent/traffic.py`**, modelled on `FinanceAPI` in `finance.py`: `/connect/v1`, bearer token, loopback only, errors as `{"error","message","choices"}`. Tools: `route_genie` (a trip with conditions) and `traffic_watch` (add, list, remove a commute).
 - **Reuse `Travel._place`, `_point` and `home`** in `travel.py`, so your saved places and "from here" become coordinates before they are sent.

@@ -31,7 +31,7 @@ cd ~/natro-navigation && cp .env.example .env && chmod 600 .env && nano .env
 |---|---|
 | `MAPBOX_TOKEN` | The same as on the PC |
 | `NATRO_NAVIGATION_TOKEN` | A new secret (`openssl rand -hex 32`), and the same one in Natro's `.env` |
-| `CLAUDE_CODE_OAUTH_TOKEN` | For the sentence box on your plan: from `claude setup-token`. Yours only: friends don't get the box unless there's an `ANTHROPIC_API_KEY` instead |
+| `CLAUDE_CODE_OAUTH_TOKEN` | For the sentence box on your plan: the same one as in Natro's `.env`, from `claude setup-token`. It lasts a year; renew it in both. Yours only: friends don't get the box unless there's an `ANTHROPIC_API_KEY` instead |
 | `NATRO_NAVIGATION_OWNER` | Your Tailscale login, so your phone counts as you. Needed when the VPS joined Tailscale with a tag |
 | `VALHALLA_USER` | What `echo "$(id -u):$(id -g)"` says |
 | `VALHALLA_MEMORY`, `VALHALLA_THREADS` | `700m` and `2` |
@@ -66,7 +66,7 @@ Everyone on your Tailscale network can open it; each sees their own commutes and
 
 ## 5. Natro
 
-Put `NATRO_NAVIGATION_TOKEN` in Natro's `.env`, deploy her `traffic` branch, and restart her. Ask: "drive to Vake and drop someone at whichever metro costs me least".
+Put `NATRO_NAVIGATION_TOKEN` in Natro's `.env` and restart her. Ask: "drive to Vake and drop someone at whichever metro costs me least".
 
 ## 6. Updating and removing
 
