@@ -270,6 +270,7 @@ code { display: block; margin-top: 8px; font: 13px/1.5 ui-monospace, monospace; 
 #chips::-webkit-scrollbar { display: none; }
 #chips button { flex: none; display: flex; align-items: center; gap: 7px; height: 40px; padding: 0 14px 0 11px; border-radius: 20px; background: var(--p); box-shadow: var(--lift); font-weight: 600; font-size: 14px; pointer-events: auto; }
 #chips button:last-child { padding: 0 11px; }
+#chips .of-bus svg { color: var(--bus); } #chips .of-metro svg { color: var(--red); }
 body:not([data-panel=home], [data-panel=kind], [data-panel=place]) #chips, .starting :is(#chips, #layers, #corner, #tools) { visibility: hidden; }
 #corner, #tools { position: fixed; z-index: 2; right: var(--gap); display: flex; gap: 8px; }
 #corner { top: var(--gap); }

@@ -10,10 +10,10 @@ import "./trains.js";
 import { listen, measure, measuring, startLayers, stopMeasuring, toggleLayers, unpacked, you } from "./extras.js";
 
 /* Around the map */
-const CHIPS = { pharmacy: "Pharmacy", fuel: "Fuel", grocery: "Grocery", cafe: "Cafe", atm: "ATM", parking: "Parking", metro: "Metro" };
+const CHIPS = { metro: "Metro", pharmacy: "Pharmacy", fuel: "Fuel", grocery: "Grocery", cafe: "Cafe", atm: "ATM", parking: "Parking" };
 function chips() {
   const kinds = app.setup.kinds.filter(kind => !NAMED.includes(kind)), first = Object.keys(CHIPS).filter(kind => kinds.includes(kind)), rest = kinds.filter(kind => !first.includes(kind));
-  $("chips").replaceChildren(...(app.setup.buses ? [h("button", { type: "button", onclick: () => open("buses", {}) }, icon("bus", 18), "Buses")] : []), ...first.map(kind => h("button", { type: "button", onclick: () => open("kind", { kind }) }, icon(kindIcon(kind), 18), CHIPS[kind])),
+  $("chips").replaceChildren(...(app.setup.buses ? [h("button", { type: "button", class: "of-bus", onclick: () => open("buses", {}) }, icon("bus", 18), "Buses")] : []), ...first.map(kind => h("button", { type: "button", class: `of-${kind}`, onclick: () => open("kind", { kind }) }, icon(kindIcon(kind), 18), CHIPS[kind])),
     ...(rest.length ? [h("button", { type: "button", "aria-haspopup": "menu", "aria-label": "More kinds of place", title: "More", onclick: e => menu(e.currentTarget, "", rest.map(kind => [kindIcon(kind), many(kind), () => open("kind", { kind })])) }, icon("more", 18))] : []));
 }
 $("light").addEventListener("click", () => theme.set(theme.dark ? "light" : "dark"));
