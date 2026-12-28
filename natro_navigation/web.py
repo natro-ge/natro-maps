@@ -77,11 +77,11 @@ class Fixes(BaseModel):
 
 
 def create(planner, reader=None, map_token=None, watch=None, history=None, owners=frozenset(), access=None, owntracks=None,
-           saved=None, buses=None, now=lambda: datetime.now(ask.TBILISI)):
+           saved=None, buses=None, metro=None, now=lambda: datetime.now(ask.TBILISI)):
     """planner: planner.Planner. watch: watch.Watch. history: history.History. owners: the owner's logins.
     access: access.Access, on the public address: nobody gets anything without its word. owntracks: the address for the
     OwnTracks app when it isn't the page's own, as the app can't sign in there. saved: saved.Saved. buses: buses.Buses,
-    Rustavi's."""
+    Rustavi's. metro: metro.Metro."""
     places, streets = planner.places, roads.Streets(planner.places, planner.engine)
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     say_problems(app)
@@ -114,7 +114,7 @@ def create(planner, reader=None, map_token=None, watch=None, history=None, owner
         return {"kinds": places.categories, "metro_lines": lines, "reads": reads(who(request, owners)),
                 "map_token": map_token, "transit": planner.transit is not None, "commutes": watch is not None,
                 "drives": history is not None, "owntracks": owntracks, "saves": saved is not None,
-                "buses": buses is not None}
+                "buses": buses is not None, "trains": bool(metro and planner.transit and metro.fresh())}
 
     def reads(person):
         """A Claude plan is its owner's only. With an API key, everyone's sentences are read."""
@@ -149,11 +149,14 @@ def create(planner, reader=None, map_token=None, watch=None, history=None, owner
     def about(place, moment):
         """Everything known of a place."""
         house = places.near(place.lat, place.lng, 45, houses=True) if place.category not in ("area", "street", "address") else ()
-        told = {**card(place, moment), "address": house[0][1].name if house else "", "buses": [], "every": None}
+        told = {**card(place, moment), "address": house[0][1].name if house else "", "buses": [], "every": None,
+                "trains": []}
         if planner.transit:
-            told["buses"], metro = planner.transit.lines_at(place.lat, place.lng, 200 if place.category == "metro" else 300)
-            if place.category == "metro" and (line := metro.get(place.line.split(" (")[0])):
-                told["every"] = round(planner.transit.every(line, days.part(moment)) / 60)
+            told["buses"], lines = planner.transit.lines_at(place.lat, place.lng, 200 if place.category == "metro" else 300)
+            if place.category == "metro" and (line := lines.get(place.line.split(" (")[0])):
+                told["every"] = round(planner.transit.every(line, days.part(moment)) / 30) / 2
+                if metro:
+                    told["trains"] = metro.coming(planner.transit, line.name, place.lat, place.lng, moment)
         told["buses"] = with_city(told["buses"], place.lat, place.lng, 300)
         return told
 
@@ -193,6 +196,12 @@ def create(planner, reader=None, map_token=None, watch=None, history=None, owner
         if not planner.transit:
             raise Unavailable("The metro and bus network isn't built yet: run scripts/build_transit.py.")
         return network(planner.transit)
+
+    @app.get("/api/metro")
+    def trains():
+        if not metro or not planner.transit or not metro.fresh():
+            raise Unavailable("The metro's timetable isn't here yet. Try again in a few minutes.")
+        return metro.moving(planner.transit, now())
 
     @app.post("/api/read")
     def read(said: Said, request: Request):

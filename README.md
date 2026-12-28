@@ -31,7 +31,7 @@ A map to look places up on, with the trip planner inside it. It works the same o
 - **Kept fresh.** A trip that starts now is checked again every 5 minutes while it's open. If something is at least 3 minutes quicker by then, it says so. It never switches by itself.
 - **Right-click the map** (on a phone, press and hold) to go there, start there, stop there, see how far you get in 30 minutes, save it or measure from it. The ruler button measures too: click to add points, drag to move them, right-click (or hold) to remove them.
 - **Rustavi's buses.** The Buses button lists every line and the stops near you; "bus 5" or a stop's name in the search box works too. A stop shows its next buses, each marked live or scheduled. A line shows how often it runs, its next departures, when that bus gets to each stop, and its buses moving on the map. Tap another departure to see its arrivals. Tap a bus to follow it. Stops and lines can be shared by link.
-- **Layers.** Satellite, live traffic on the main roads, only the jams, metro and bus lines, all of Rustavi's buses live, light and dark.
+- **Layers.** Satellite, live traffic on the main roads, only the jams, metro and bus lines, all of Rustavi's buses live, the metro's trains by the timetable, light and dark.
 - **Saved.** Home, work, places and trips are kept on the server, each person's own. What you looked for lately stays in the browser.
 - **Warnings.** The bell on a trip: it's checked before you leave, and you hear of it only when it's at least 10 minutes worse than usual (you can change that), from Natro or on the open page.
 - **My drives.** Off until you turn it on. Records your GPS from the page, or from the OwnTracks app in the background, and shows how your roads go by day and hour.
@@ -54,7 +54,9 @@ It says how many of the timetable's passes were seen each day, and how long nobo
 
 Rustavi's buses go by the city's own timetable, with its lines, stops and riding times: a trip says which bus to take and when it leaves, and has you at the stop 3 minutes before. The timetable doesn't allow for traffic. Without `RUSTAVI_BUS_KEY` they're estimates like the rest.
 
-Tbilisi has no official timetable. So times by its metro and buses are estimates from how often lines run: [natro_navigation/timetable.json](natro_navigation/timetable.json). Put the real times of the lines you use under `lines`, by number, and restart:
+The metro's waits go by how often trains run at that hour, from its timetable. That's fetched once a week into `data/metro.json`, from the [GTFS file](https://jbb.ghsq.de/gtfs/ge-tbilisi.gtfs.zip) volunteers make for Transitous out of Tbilisi Transport Company's data. The company hasn't put a licence on it. "Metro trains" under Layers shows where the trains would be by it, drawn hollow, because nothing public says where they really are. The timetable has each line one way only (to Varketili and to State University), so the trains going back are a guess: they're taken to leave their own end at the same minutes. A station's card shows the next trains the known way.
+
+Without that file, or when it's 60 days old, and always for Tbilisi's buses, times are estimates from how often lines run: [natro_navigation/timetable.json](natro_navigation/timetable.json). Put the real times of the lines you use under `lines`, by number, and restart:
 
     "lines": {"337": {"every": 15, "opens": "06:00", "closes": "23:55"}}
 

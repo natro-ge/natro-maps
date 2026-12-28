@@ -7,7 +7,8 @@
 Still open:
 - **How good Mapbox is here.** It has live traffic and sees the morning peak (checked late on 2026-12-25 and in the peak on Monday 2026-12-28). Not yet compared with Google Maps or your own drives.
 - **On a real phone:** recording a drive from the page and from OwnTracks has been tried only with made-up GPS.
-- **The metro's and Tbilisi's bus times in trips are estimates.** The real intervals of the lines you use go into `natro_navigation/timetable.json`.
+- **Tbilisi's bus times in trips are estimates.** The real intervals of the lines you use go into `natro_navigation/timetable.json`.
+- **The metro** goes by its timetable (`metro.py`), and its trains are on the map by it, not live. Its file has each line one way only, and no licence: ask Tbilisi Transport Company about both, and about live arrivals.
 - **Rustavi's buses.** The guide and the live buses are built and on the VPS (2026-12-28). Since the same day the VPS also collects when each bus passes each stop (`bus_history.py`). Trips go by the real timetable too (`bus_times.py`). Next: what can be built on 3 or 4 weeks of that history (last-bus warnings, usual delays, slow streets). There's no written word on how much one may ask the city's server, and its key is the public website's: ask the city for both.
 - **Natro's history.** She keeps her replies, so a spoken "45 minutes" from Mapbox is kept there. The tool's own result isn't logged, and heads-ups have no times in them. Decide before friends use it.
 - **City-wide jams from buses** stay off until Tbilisi Transport Company agrees. Nobody has asked them yet.
@@ -99,6 +100,7 @@ Turn-by-turn driving is handed to Google Maps by link, as Natro does now. Mapbox
 | `natro_navigation/buses.py`, `bus_api.py`, `track.py` | Rustavi's buses: the guide kept on disk and what's live; asking the city's server gently; where a bus is along its line |
 | `natro_navigation/bus_ask.py` | The next buses and where they are, as Natro asks for them |
 | `natro_navigation/bus_times.py` | Rustavi's lines and departures put into the trip network, in the place of OSM's |
+| `natro_navigation/metro.py` | The metro's timetable, fetched weekly: how often trains go at each hour, and where they'd be by it |
 | `natro_navigation/bus_history.py` | When each bus passed each stop, kept with the day's timetable and the times nobody looked |
 | `natro_navigation/planner.py` | Car, metro and bus, and park and ride, compared |
 | `natro_navigation/watch.py`, `saved.py` | Saved commutes and heads-ups; each person's places and trips |
@@ -137,7 +139,7 @@ Turn-by-turn driving is handed to Google Maps by link, as Natro does now. Mapbox
 - *Your GPS, opt-in per person:* from the page while it's open, or the OwnTracks app posting over Tailscale. Later, recording inside Natro's Android app. Trips are matched to roads by Valhalla.
 - Speeds are kept by OSM way and direction (Valhalla's own ids change on each rebuild), by hour and day type, with Georgian holidays separate. They are loaded into Valhalla as predicted speeds nightly.
 - The web app gets a jam map by day and hour.
-- *City-wide, only with permission:* your GPS covers only roads you drive. Tbilisi's bus positions would cover the main streets all day, but the only access found is an undocumented API. Plan: ask Tbilisi Transport Company first and leave this off until they agree. Bus-lane streets would need separate handling.
+- *City-wide:* your GPS covers only roads you drive. Tbilisi's bus positions would cover the main streets all day, but the only access found is an undocumented API. But we already have the permission for it and can start working.
 
 ## Limits to expect
 

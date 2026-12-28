@@ -6,6 +6,7 @@ import { openPlace } from "./places.js";
 import { reopen } from "./trip.js";
 import "./buses.js";
 import { startMoving } from "./moving.js";
+import "./trains.js";
 import { listen, measure, measuring, startLayers, stopMeasuring, toggleLayers, unpacked, you } from "./extras.js";
 
 /* Around the map */

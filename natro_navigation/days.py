@@ -30,9 +30,19 @@ def kind(day):
     return {5: "saturday", 6: "sunday"}.get(day.weekday(), "working")
 
 
+class Part(str):
+    """A part of the day that knows the moment it was asked for. The metro's timetable goes by that (metro.py)."""
+    moment = None
+
+
 def part(moment):
     """peak, day, evening or late, as natro_navigation/timetable.json has them. moment: any zone."""
-    here = moment.astimezone(TBILISI)
+    told = Part(_part(moment.astimezone(TBILISI)))
+    told.moment = moment
+    return told
+
+
+def _part(here):
     at = here.hour + here.minute / 60
     if at < 7 or at >= 22:
         return "late"

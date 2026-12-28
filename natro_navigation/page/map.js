@@ -3,7 +3,7 @@ import { $, app, h, icon, store, tell, wide } from "./core.js";
 
 export let map = null;
 let drawn = false;  // the style is in, so layers can be added
-export const looks = { sat: store.get("satellite", false), traffic: store.get("traffic", false), jams: store.get("jams", false), lines: store.get("lines", false), speeds: store.get("speeds", false), fleet: store.get("fleet", false) };
+export const looks = { sat: store.get("satellite", false), traffic: store.get("traffic", false), jams: store.get("jams", false), lines: store.get("lines", false), speeds: store.get("speeds", false), fleet: store.get("fleet", false), trains: store.get("trains", false) };
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 const EMPTY = { type: "FeatureCollection", features: [] };
 const data = {};  // what each source holds, kept because changing the style throws the sources away

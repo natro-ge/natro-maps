@@ -1,7 +1,7 @@
 """Trips by metro, bus and on foot, and by car to a metro station and on from there.
 
-There's no timetable for Tbilisi to go by, only how often lines go (timetable.json), so its times are estimates: a wait
-is half the time between two trains or buses. Rustavi's buses have a timetable (bus_times.py), and are waited for until
+There's no timetable for Tbilisi's buses to go by, only how often lines go (timetable.json), so their times are estimates:
+a wait is half the time between two. So is the metro's, with how often it goes at that hour by its timetable (metro.py). Rustavi's buses have a timetable (bus_times.py), and are waited for until
 they come.
 
 The searches are over (place, which stops are done). Places are bus stops, station entrances, platforms, a line at each
@@ -101,6 +101,7 @@ class Line:
     first: int = 0  # the node of being on board at the first call
     ride: list = field(default_factory=list)  # seconds from each call to the next, with no traffic
     table: object = None  # bus_times.Table, when it's known when it goes
+    trains: object = None  # metro.Trains, for how often it goes at each hour
 
     @property
     def shown(self):
@@ -180,13 +181,16 @@ class Transit:
         return bus["stop_seconds"] + metres / (km_h / 3.6)
 
     def every(self, line, part):
-        """Seconds between two of a line."""
+        """Seconds between two of a line. part: days.part's, or only its name."""
         if line.table:
             return line.table.every
         own = self.times["lines"].get(line.ref if line.kind == "bus" else line.name, {}).get("every")
         if isinstance(own, dict):
             return own.get(part, own.get("day", 15)) * 60
         if line.kind == "metro":
+            moment = getattr(part, "moment", None)
+            if not own and line.trains and moment and (gap := line.trains.gap(moment)):
+                return gap
             return (own or self.times["metro"]["every"][part]) * 60
         usual = own or line.every or self.times["bus"]["every"].get(line.sort, 15)
         return usual * self.times["bus"]["rarer"][part] * 60

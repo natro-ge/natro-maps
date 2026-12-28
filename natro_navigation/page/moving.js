@@ -56,7 +56,7 @@ function metresOf({ points, metres }, at) {
   const i = Math.min(Math.floor(at), points.length - 2);
   return metres[i] + (at - i) * (metres[i + 1] - metres[i]);
 }
-function placeOn({ points, metres }, at) {
+export function placeOn({ points, metres }, at) {
   let low = 0, high = points.length - 2;
   while (low < high) { const middle = (low + high + 1) >> 1; if (metres[middle] <= at) low = middle; else high = middle - 1; }
   const [a, b] = [points[low], points[low + 1]], long = metres[low + 1] - metres[low], share = long ? Math.min((at - metres[low]) / long, 1) : 0;

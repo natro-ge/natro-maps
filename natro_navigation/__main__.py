@@ -23,6 +23,7 @@ from natro_navigation.engine import Valhalla
 from natro_navigation.errors import TrafficError
 from natro_navigation.history import History
 from natro_navigation.live import Mapbox
+from natro_navigation.metro import Metro
 from natro_navigation.people import owners
 from natro_navigation.places import Places
 from natro_navigation.planner import Planner
@@ -46,6 +47,9 @@ def main():
         sys.exit(str(e))
     if transit is None:
         print("No metro and bus network yet (scripts/build_transit.py): trips are by car only.")
+    metro = Metro() if transit else None
+    if metro:
+        metro.join(transit)
     # The page draws the roads. Natro and the commutes only need the times.
     planner = Planner(places, engine, Mapbox.from_env(), transit)
     drawing = Planner(places, engine, Mapbox.from_env(draw=True), transit, shown=web.SHOWN)
@@ -61,16 +65,16 @@ def main():
             """Trips go by Rustavi's own lines and timetable, as they are now."""
             planner.transit = drawing.transit = joined(transit, guide)
         buses.follow(with_times)
-    apps = [(web.create(*parts, saved=saved, buses=buses), page)]
+    apps = [(web.create(*parts, saved=saved, buses=buses, metro=metro), page)]
     if access:
         apps.append((web.create(*parts, access, os.environ.get("NATRO_NAVIGATION_OWNTRACKS"), saved,
-                                buses), access_port))
+                                buses, metro), access_port))
     if token := os.environ.get("NATRO_NAVIGATION_TOKEN"):
         apps.append((connect.create(planner, token, watch, buses=buses), connector))
     else:
         print("No NATRO_NAVIGATION_TOKEN in .env: Natro can't ask.")
     stop = threading.Event()
-    for work in ([watch] if planner.provider else []) + [history] + [one for one in (buses, passes) if one]:
+    for work in ([watch] if planner.provider else []) + [history] + [one for one in (buses, passes, metro) if one]:
         threading.Thread(target=work.run, args=(stop,), daemon=True).start()
     print(f"Natro Navigation is at http://127.0.0.1:{page}", flush=True)
     try:

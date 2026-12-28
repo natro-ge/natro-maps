@@ -49,6 +49,7 @@ panel("place", {
     if (about) {
       if (about.hours || about.open) facts.push(["clock", openWords(about.open), about.open ? about.open.open ? "good" : "bad" : "", about.open ? "" : about.hours]);
       if (about.every) facts.push(["metro", `A train about every ${about.every} min now`]);
+      for (const { towards, times } of about.trains || []) facts.push(["clock", `To ${towards}: ${times.join(", ")}`, "", "By the timetable, not live"]);
       if (about.address) facts.push(["pin", about.address]);
       if (about.buses?.length) facts.push(["bus", about.buses.length > 14 ? `${about.buses.slice(0, 14).join(", ")} and ${about.buses.length - 14} more` : about.buses.join(", "), "", data.stop ? "" : "Buses that stop nearby"]);
     }

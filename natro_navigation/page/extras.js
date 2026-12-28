@@ -4,6 +4,7 @@ import { head } from "./places.js";
 import { clear, css, feature, fit, look, looks, onTap, put, stick } from "./map.js";
 import { reopen, stopWords } from "./trip.js";
 import { cityStop, guide } from "./moving.js";
+import { bringTrains } from "./trains.js";
 
 /* Sharing: the place or the trip is in the link itself, nothing is kept for it. */
 const packed = what => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(what)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -39,6 +40,7 @@ function layers() {
   const shade = (to, words) => h("button", { type: "button", "aria-pressed": String(theme.kept === to), onclick: () => { theme.set(to); fill(); } }, words);
   return [h("div", { class: "types", role: "group", "aria-label": "Kind of map" }, type(false, "Map"), type(true, "Satellite")),
     h("div", {}, flip("traffic", "Live traffic", "Main roads, right now"), flip("jams", "Traffic jams only", "Just where it's slow"), app.setup.transit && flip("lines", "Metro and bus", "Lines, stations and stops"), app.setup.buses && flip("fleet", "Rustavi's buses, live", "Where each one is, every half a minute"),
+      app.setup.trains && flip("trains", "Metro trains", "By the timetable, not live"),
       app.setup.drives && flip("speeds", "My road speeds", "Learnt from your drives, at this hour")),
     h("div", { class: "segments", role: "group", "aria-label": "Light or dark" }, shade("light", "Light"), shade("dark", "Dark"), shade("auto", "Auto"))];
 }
@@ -69,6 +71,10 @@ const bring = {
     if (app.setup.buses) await guide().catch(() => {});  // its stops take the place of the map's own in Rustavi
   },
   fleet: () => guide(),
+  async trains() {
+    network ??= await call("/api/lines");
+    await bringTrains();
+  },
   async speeds() {
     const now = new Date(tbilisiDay()), day = now.getDay() === 0 ? "sunday" : now.getDay() === 6 ? "saturday" : "working";
     speeds = (await call(`/api/jams?day=${day}&hour=${now.getHours()}`)).roads;
@@ -77,19 +83,20 @@ const bring = {
 };
 const tbilisiDay = () => new Date().toLocaleString("en-US", { timeZone: "Asia/Tbilisi" });
 export function overlay() {
-  const lines = looks.lines && network, shown = roads.length ? roads : looks.speeds ? speeds : [], fill = css("--p"), edge = css("--case");
+  const lines = looks.lines && network, metro = (looks.lines || looks.trains) && network, shown = roads.length ? roads : looks.speeds ? speeds : [], fill = css("--p"), edge = css("--case");
   put("buses", lines ? [feature(network.buses, { colour: css("--bus") }, "MultiLineString")] : []);
   put("bus-stops", lines ? network.stops.filter(([lng, lat, , rustavi]) => !cityStop([lng, lat], rustavi)).map(([lng, lat, name]) => feature([lng, lat], { name, colour: css("--bus"), fill }, "Point")) : []);
   const hue = one => css(/saburtalo/i.test(one.name) ? "--green" : "--red");
-  put("metro", lines ? network.metro.map(one => feature(one.line, { colour: hue(one), case: edge })) : []);
-  put("stations", lines ? network.metro.flatMap(one => one.stations.map(({ name, lng, lat }) => feature([lng, lat], { name, colour: hue(one), fill }, "Point"))) : []);
+  put("metro", metro ? network.metro.map(one => feature(one.line, { colour: hue(one), case: edge })) : []);
+  put("stations", metro ? network.metro.flatMap(one => one.stations.map(({ name, lng, lat }) => feature([lng, lat], { name, colour: hue(one), fill }, "Point"))) : []);
   put("roads", [...shown].sort((a, b) => a.slower - b.slower).map(road => feature(road.line, { colour: css(`--jam-${level(road.slower)}`), about: roadWords(road) })));
 }
 addEventListener("paint", () => { overlay(); if (token()) layersButton(); });
 export async function startLayers() {
   layersButton();
   if (!app.setup.buses) looks.fleet = false;
-  for (const name of ["lines", "speeds", "fleet"]) if (looks[name]) try { await bring[name](); } catch { looks[name] = false; }
+  if (!app.setup.trains) looks.trains = false;
+  for (const name of ["lines", "speeds", "fleet", "trains"]) if (looks[name]) try { await bring[name](); } catch { looks[name] = false; }
   dispatchEvent(new Event("looks"));
   overlay();
 }
