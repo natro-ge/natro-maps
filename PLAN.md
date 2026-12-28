@@ -2,10 +2,9 @@
 
 ## Status (2026-12-28)
 
-**Milestones 1 to 5 are built, and it runs on the VPS** since 2026-12-28, for everyone on your Tailscale network. Natro there uses it too. The code is in the private repo `natro-ge/natro-navigation`. `start.cmd` still starts it all on the PC. It was called Natro Traffic until then.
+**Milestones 1 to 5 are built, and it runs on the VPS** since 2026-12-28, at https://nav.natro.ge, where only you can sign in (Cloudflare Access), and for everyone on your Tailscale network. Natro there uses it too. The code is in the private repo `natro-ge/natro-navigation`. `start.cmd` still starts it all on the PC. It was called Natro Traffic until then.
 
 Still open:
-- **HTTPS on Tailscale** is off. Without it a phone won't give the page its location, so "Use my location" and recording from the page don't work there. OwnTracks doesn't need it.
 - **How good Mapbox is here.** It has live traffic and sees the morning peak (checked late on 2026-12-25 and in the peak on Monday 2026-12-28). Not yet compared with Google Maps or your own drives.
 - **On a real phone:** recording a drive from the page and from OwnTracks has been tried only with made-up GPS.
 - **Metro and bus times are estimates.** The real intervals of the lines you use go into `natro_navigation/timetable.json`.
@@ -97,7 +96,7 @@ Turn-by-turn driving is handed to Google Maps by link, as Natro does now. Mapbox
 | `natro_navigation/planner.py` | Car, metro and bus, and park and ride, compared |
 | `natro_navigation/watch.py` | Saved commutes and heads-ups |
 | `natro_navigation/history.py`, `learn.py` | GPS trips to road speeds to weekly patterns; those into the engine each night |
-| `natro_navigation/people.py` | Who is asking, by Tailscale |
+| `natro_navigation/people.py`, `access.py` | Who is asking: by Tailscale, or by Cloudflare Access on the public address |
 | `natro_navigation/connect.py`, `web.py`, `read.py`, `ask.py`, `page/` | Natro's connector; web API, sentence box and page |
 | `natro_navigation/__main__.py`, `start.cmd` | Everything in one process; one click on Windows |
 | `scripts/build_data.py`, `build_transit.py`, `docs/CONNECT.md`, `deploy/`, `tests/` | Data build, contract, server files, tests |

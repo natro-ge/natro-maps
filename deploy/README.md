@@ -55,26 +55,35 @@ sudo tailscale serve --bg --http=8093 http://127.0.0.1:8093
 
 The page is then at `http://<the VPS's Tailscale name>:8093`. Not port 443: another program may have it, and `tailscale serve` would take it over for everyone on Tailscale.
 
-A phone gives its location only to an https page, so "Use my location" and recording from the page need HTTPS. Turn it on in Tailscale's admin console (DNS, then HTTPS Certificates; the machine's name then shows in a public list of certificates), then:
+A phone gives its location only to an https page, so with HTTPS turned on in Tailscale's admin console (DNS, then HTTPS Certificates) also:
 
 ```bash
-sudo tailscale serve --http=8093 off
 sudo tailscale serve --bg --https=8443 http://127.0.0.1:8093
 ```
 
 Everyone on your Tailscale network can open it; each sees their own commutes and drives. Tailscale tells the page who they are, so never put another proxy in front of it.
 
-## 5. Natro
+## 5. A public address
+
+`https://nav.natro.ge` goes through the server's Cloudflare tunnel, with Cloudflare Access signing people in. It has a port of its own (8094) that answers only a request with Access's signed token, so a mistake in Cloudflare's settings closes it and doesn't open it. In this order:
+
+1. Cloudflare, Zero Trust, Access controls: a policy for who may come in (now: members of the Cloudflare account), and a self-hosted application for the address with that policy.
+2. In `.env`: `NATRO_NAVIGATION_ACCESS_TEAM` (`<team>.cloudflareaccess.com`), `NATRO_NAVIGATION_ACCESS_AUD` (the application's AUD tag, under Additional settings), and `NATRO_NAVIGATION_OWNTRACKS` (the Tailscale https address, as OwnTracks can't sign in). Restart, and `curl -i http://127.0.0.1:8094/` must say 403.
+3. Networking, Tunnels, the tunnel, Routes: the address to `http://127.0.0.1:8094`. Never to 8093, which takes whoever has no Tailscale name for the owner.
+
+To let a friend in, add One-time PIN under Integrations, Identity providers, and their email to the policy. They get their own commutes and drives. The owner is whoever signs in with the email of the server's Tailscale account (or `NATRO_NAVIGATION_OWNER`).
+
+## 6. Natro
 
 Put `NATRO_NAVIGATION_TOKEN` in Natro's `.env` and restart her. Ask: "drive to Vake and drop someone at whichever metro costs me least".
 
-## 6. Updating and removing
+## 7. Updating and removing
 
 `deploy/send.sh natro@<vps>`, then on the VPS `uv sync --no-dev` and `sudo systemctl restart natro-navigation`. Nothing else restarts.
 
-To take it off: `sudo systemctl disable --now natro-navigation natro-navigation-learn.timer`, `sudo docker compose --env-file .env -f deploy/compose.yaml down`, `sudo tailscale serve --http=8093 off`, then remove its files from `/etc/systemd/system`, `/etc/sudoers.d/natro-valhalla` and `/usr/local/sbin/natro-valhalla`.
+To take it off: `sudo systemctl disable --now natro-navigation natro-navigation-learn.timer`, `sudo docker compose --env-file .env -f deploy/compose.yaml down`, `sudo tailscale serve --http=8093 off` and `--https=8443 off`, take the address off the tunnel, then remove its files from `/etc/systemd/system`, `/etc/sudoers.d/natro-valhalla` and `/usr/local/sbin/natro-valhalla`.
 
-## 7. Recording drives
+## 8. Recording drives
 
 Off for everyone until they turn it on under My drives. The page records while it's open with the screen on. OwnTracks records in the background: HTTP mode, with the address My drives shows. What the drives show reaches the map engine each night at about 04:10; to do it now, `sudo systemctl start natro-navigation-learn`.
 
