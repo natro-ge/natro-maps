@@ -1,7 +1,7 @@
 /* The buses on the map, as they go. The server says where along its line each one is, every 10 seconds for the
    line that's open and every 30 for all of Rustavi's. In between a bus glides along the line from where it was to where it
    is by the newest word. So it's always a little behind, and never at a place it hasn't been. */
-import { $, call, h, metresBetween, tell } from "./core.js";
+import { $, busHue, call, h, metresBetween, tell } from "./core.js";
 import { looks, map, room } from "./map.js";
 
 const still = matchMedia("(prefers-reduced-motion: reduce)");
@@ -140,7 +140,7 @@ function take(lines) {
 }
 function appear(key, line, { pattern, id }) {
   const number = lineOf(line)?.number || "", told = patternOf(line, pattern);
-  const element = h("button", { type: "button", role: "button", class: "bus", "aria-label": `Bus ${number}${told ? ` to ${told.town || told.to}` : ""}`, onclick: e => { e.stopPropagation(); onBus(key, line, pattern); } }, h("i"), h("span", {}, number));
+  const element = h("button", { type: "button", role: "button", class: `bus ${busHue(number)}`, "aria-label": `Bus ${number}${told ? ` to ${told.town || told.to}` : ""}`, onclick: e => { e.stopPropagation(); onBus(key, line, pattern); } }, h("i"), h("span", {}, number));
   const bus = { key, line, pattern, id, number, element, marker: new mapboxgl.Marker({ element }), metres: null, stamp: null, glide: null };
   buses.set(key, bus);
   return bus;

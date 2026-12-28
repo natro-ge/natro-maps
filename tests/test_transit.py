@@ -204,7 +204,8 @@ def test_the_network_for_the_map():
     back = line(9, "2", ["b4", "b3", "b2"])
     drawn = Transit(STOPS, [METRO, BUS, back], TIMES, lambda id: bend).network()
     assert [one["name"] for one in drawn["metro"]] == ["Red"] and len(drawn["metro"][0]["stations"]) == 3
-    assert len(drawn["buses"]) == 2 and len(drawn["stops"]) == 5  # there and back is one street
+    assert {whose: len(them) for whose, them in drawn["buses"].items()} == {"rustavi": 0, "tbilisi": 2, "minibus": 0}
+    assert len(drawn["stops"]) == 5  # there and back is one street
 
 
 def test_tidy():

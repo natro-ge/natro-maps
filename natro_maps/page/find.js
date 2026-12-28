@@ -1,5 +1,5 @@
 /* Finding a place: the search box, the fields of a trip, and what's offered under them while typing. */
-import { $, app, call, capital, h, hold, home, icon, into, kindIcon, kindWords, metresBetween, open, placeName, placeNote, store, tell, top, wide } from "./core.js";
+import { $, app, call, capital, h, hold, home, icon, into, kindIcon, kindWords, line as metroLine, metresBetween, open, placeName, placeNote, store, tell, top, wide } from "./core.js";
 import { centre, whereAmI } from "./map.js";
 import { openPlace } from "./places.js";
 import { goTo, openTrip, reopen, say, tripWords } from "./trip.js";
@@ -29,13 +29,13 @@ export const recent = {
   clear() { store.drop("recent"); },
 };
 
-/* Rows: { icon, label, ka, note, tail, does, off } */
+/* Rows: { icon or before, hue, label, ka, note, tail, does, off } */
 export function rowOf(row, props = {}) {
-  return [h("span", { class: "round" }, icon(row.icon, 19)),
+  return [row.before || h("span", { class: `round${row.hue ? ` hue ${row.hue}` : ""}` }, icon(row.icon, 19)),
     h("span", { class: "two" }, h("b", {}, row.label), (row.ka || row.note) && h("small", {}, row.ka && h("span", { lang: "ka" }, row.ka), row.ka && row.note && ", ", row.note)),
     row.tail && icon(row.tail, 18)];
 }
-const placeRow = (place, does) => ({ icon: kindIcon(place.kind), label: placeName(place), ka: place.ka, note: placeNote(place), does: () => does(place) });
+const placeRow = (place, does) => ({ icon: kindIcon(place.kind), hue: place.kind === "metro" && place.line && metroLine(place.line), label: placeName(place), ka: place.ka, note: placeNote(place), does: () => does(place) });
 
 /* Yours, before anything is typed. does(place) is given a place, trips go where they always do. */
 export function mine(does, { trips = false, unset = false } = {}) {

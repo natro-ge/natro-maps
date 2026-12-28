@@ -4,7 +4,7 @@
 :root {
   color-scheme: light;
   --p: #fff; --ink: #16202b; --soft: #556170; --line: #e1e7ed; --hi: #e9f1ff; --acc: #1a5bdb; --on: #fff;
-  --route: #2b78ff; --route-case: #1249b8; --road-1: #8a3fd1; --road-2: #00808a; --road-3: #b8386f; --road-4: #3d4c63; --alt: #8394a7; --case: #fff; --red: #c2362c; --green: #1c7d4a; --bus: #a86400; --stay: #c6ced6;
+  --route: #2b78ff; --route-case: #1249b8; --road-1: #8a3fd1; --road-2: #00808a; --road-3: #b8386f; --road-4: #3d4c63; --alt: #8394a7; --case: #fff; --red: #c2362c; --green: #1c7d4a; --bus: #a86400; --bus-tbilisi: #7436c4; --bus-minibus: #00757d; --stay: #c6ced6;
   --jam-0: #2fa866; --jam-1: #f29d1f; --jam-2: #dc3a30; --jam-3: #8a1a16; --jam-1-case: #a75f00; --jam-2-case: #8f1a14; --jam-3-case: #4d0b09;
   --shadow: 0 1px 2px rgba(16, 26, 38, .16), 0 8px 24px rgba(16, 26, 38, .16);
   --lift: 0 1px 4px rgba(16, 26, 38, .3);
@@ -15,7 +15,7 @@
 :root[data-theme=dark] {
   color-scheme: dark;
   --p: #1a232e; --ink: #eef3f8; --soft: #a9b6c4; --line: #33404e; --hi: #25395a; --acc: #8ab6ff; --on: #0b1b34;
-  --route: #5b9bff; --route-case: #16336b; --road-1: #c693ff; --road-2: #4fd0d8; --road-3: #ff93bd; --road-4: #c3cede; --alt: #7f90a3; --case: #0c131c; --red: #f07167; --green: #4fc98a; --bus: #e5a13a; --stay: #55616e;
+  --route: #5b9bff; --route-case: #16336b; --road-1: #c693ff; --road-2: #4fd0d8; --road-3: #ff93bd; --road-4: #c3cede; --alt: #7f90a3; --case: #0c131c; --red: #f07167; --green: #4fc98a; --bus: #e5a13a; --bus-tbilisi: #bd9bff; --bus-minibus: #45cbd3; --stay: #55616e;
   --jam-1: #f0a02c; --jam-2: #ee5a4f; --jam-3: #b3261e; --jam-1-case: #6e4300; --jam-2-case: #6b1712; --jam-3-case: #3b0806;
   --lift: 0 1px 5px rgba(0, 0, 0, .6);
   --shadow: 0 1px 2px rgba(0, 0, 0, .5), 0 10px 28px rgba(0, 0, 0, .45);
@@ -312,7 +312,16 @@ body:not([data-panel=home], [data-panel=kind], [data-panel=place]) #chips, .star
 .pin i { position: absolute; left: 12px; top: 12px; width: 10px; height: 10px; border-radius: 50%; background: var(--p); }
 .dot { width: 18px; height: 18px; border: 5px solid var(--ink); border-radius: 50%; background: var(--p); box-shadow: 0 0 0 2px var(--p); pointer-events: none; z-index: 1; }
 .badge { display: grid; place-items: center; width: 30px; height: 30px; border: 2px solid var(--p); border-radius: 50%; background: var(--acc); color: var(--on); box-shadow: var(--shadow); pointer-events: none; z-index: 2; }
-/* Rustavi's buses: a disc with the number, and a nose that points where it's going */
+/* Whose bus it is */
+.tbilisi { --bus: var(--bus-tbilisi); } .minibus { --bus: var(--bus-minibus); }
+.round.red { --bus: var(--red); } .round.green { --bus: var(--green); }
+.round.hue { background: color-mix(in oklab, var(--bus) 16%, var(--p)); color: var(--bus); }
+.numbers { display: flex; flex-wrap: wrap; gap: 4px; padding: 2px 0; } .numbers .number { min-width: 32px; height: 22px; padding: 0 5px; border-radius: 6px; font-size: 13px; }
+.lines-find { padding: 4px 16px 8px; } .lines-find label { display: flex; align-items: center; gap: 4px; height: 44px; padding: 0 6px 0 12px; border: 1.5px solid var(--line); border-radius: 13px; color: var(--soft); }
+.lines-find label:focus-within { border-color: var(--acc); } .lines-find input { flex: 1; min-width: 0; height: 40px; padding: 0 4px; border: 0; background: none; color: var(--ink); font-size: 16px; } .lines-find input:focus-visible { outline: 0; }
+.jump { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 6px; padding: 4px 16px 8px; } .jump .number { width: 100%; height: 40px; border-radius: 10px; font-size: 16px; }
+.segments .kind[aria-pressed=true] { background: var(--bus); color: var(--p); } .segments .kind:not([aria-pressed=true]) { color: var(--bus); }
+/* A bus: a disc with the number, and a nose that points where it's going */
 button.bus { display: grid; place-items: center; min-width: 30px; height: 30px; padding: 0 5px; border: 2px solid var(--case); border-radius: 15px; background: var(--bus); color: var(--p); box-shadow: var(--lift); font: 700 13px/1 Figtree, "Noto Sans Georgian", sans-serif; text-align: center; z-index: 1; }
 button.bus span { position: relative; }
 button.bus::after { content: ""; position: absolute; inset: -9px; border-radius: 50%; }  /* room for a finger */

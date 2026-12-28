@@ -1,5 +1,5 @@
 /* A trip up close: where it's slow, and what to do step by step. A click on either shows that part on the map. */
-import { capital, clock, distance, h, icon, kindIcon, line as metroLine, long, openWords, placeName, redraw, wide } from "./core.js";
+import { capital, clock, distance, h, icon, kindIcon, line as metroLine, long, openWords, placeName, redraw, wide, busHue } from "./core.js";
 import { css, feature, fit, put } from "./map.js";
 
 const SLOW = { moderate: "Slow traffic", heavy: "Heavy traffic", severe: "Hardly moving" };
@@ -87,7 +87,7 @@ function legs(way, destination) {
     else if (leg.kind === "park") add("stay", "Park", `About ${minutes}`, [], "parking");
     else if (leg.kind === "stop") { const stop = way.stops[stops++]; if (stop) rows.push(stopRow(stop, leg.seconds, n)); }
     else {
-      const metro = leg.kind === "metro", colour = metro ? metroLine(leg.lines[0]) : "bus", count = `${leg.stops} stop${leg.stops === 1 ? "" : "s"}`;
+      const metro = leg.kind === "metro", colour = metro ? metroLine(leg.lines[0]) : `bus ${busHue(leg.lines[0])}`, count = `${leg.stops} stop${leg.stops === 1 ? "" : "s"}`;
       add(colour, metro ? `Metro, ${colour} line to ${leg.to}` : `Bus ${either(leg.lines, 5)} to ${leg.to}`, leg.leave_at ? `Leaves at ${clock(leg.leave_at)}, ${long(wait)} after you get there. ${capital(count)}, ${minutes}`
         : `${metro ? `Towards ${leg.towards}. ` : ""}${capital(count)}, ${minutes}, after a wait of about ${long(wait)}`);
     }

@@ -68,6 +68,14 @@ export function icon(name, size = 20) {
   return document.importNode(drawn, true);
 }
 
+/* Whose a bus is, by its number: Rustavi's have one or two digits, Tbilisi's three, and its minibuses' begin with 4 or 5.
+   Each has a colour, wherever it's shown. A stop has the colour of the first of them that stops there. */
+const HUES = ["rustavi", "tbilisi", "minibus"];
+export const busHue = number => /^[45]\d\d/.test(number) ? "minibus" : /^\d{3}/.test(number) ? "tbilisi" : "rustavi";
+export const stopHue = numbers => HUES.find(one => numbers.some(number => busHue(number) === one)) || "rustavi";
+export const busColour = hue => hue === "rustavi" ? "--bus" : `--bus-${hue}`;
+export const numbered = (text, big) => h("span", { class: `number ${busHue(text)}${big ? " big" : ""}` }, text);
+
 /* The server */
 export async function call(path, body, { method = body ? "POST" : "GET", signal } = {}) {
   let reply;

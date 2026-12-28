@@ -1,6 +1,5 @@
 /* A trip: its two ends, what's on the way, every way there, and how they look on the map. */
-import { $, app, call, capital, clock, distance, doing, h, hold, home, icon, kindIcon, kindWords, line as metroLine, long, metresBetween, open, openWords, panel, placeName,
-  redraw, redrawBar, short, store, tbilisi, tell, top, under, wide } from "./core.js";
+import { $, app, call, capital, clock, distance, doing, h, hold, home, icon, kindIcon, kindWords, line as metroLine, long, metresBetween, open, openWords, panel, placeName, redraw, redrawBar, short, store, tbilisi, tell, top, under, wide, busColour, busHue } from "./core.js";
 import { asOwn, field, LABELS, own, pointOf, recent } from "./find.js";
 import { badge, clear, css, declutter, dot, feature, fit, looks, onPull, onTap, pin, put, stick, whereAmI } from "./map.js";
 import { measuring, share } from "./extras.js";
@@ -255,7 +254,7 @@ function compared({ options, ways: others }) {
     if (way.walk_minutes) facts.push(`${way.walk_minutes} min on foot`);
     if (rides.length > 1) facts.push(`${rides.length - 1} change${rides.length > 2 ? "s" : ""}`);
     const known = rides.filter(leg => leg.leave_at), first = way.legs.findIndex(leg => leg.kind !== "walk"), spare = way.legs[first + 1]?.leave_at ? Math.floor(way.legs[first].seconds / 60) - EARLY : 0;
-    if (known.length) facts.push(known.length < rides.length ? "Rustavi's buses by their timetable, the rest estimated" : "by the city's timetable");
+    if (known.length) facts.push(known.length < rides.length ? "partly by the timetable, the rest estimated" : "by the city's timetable");
     else if (way.estimated) facts.push("times are estimates");
     const names = rides.map(leg => leg.kind === "bus" ? `bus ${either(leg.lines, 2)}` : "metro").filter((one, i, all) => one !== all[i - 1]).join(", then ");
     found[way.kind === "park_ride" ? "park_ride" : "transit"].push({ ...way, minutes: sum(way.legs.map(leg => leg.seconds)) / 60, stay: 0, facts, late: null, spare: spare >= 3 ? moved(way.leave_at, spare) : null,
@@ -585,7 +584,7 @@ function linesOf(way, colour = "", takes = "") {
   if (way.kind !== "car") for (const leg of way.legs) {
     if (leg.line.length < 2) continue;
     if (leg.kind === "walk") add(leg.line, "walk", looks.sat ? "#ffffff" : css("--ink"));
-    else add(leg.line, leg.kind, css(leg.kind === "metro" ? `--${metroLine(leg.lines[0])}` : leg.kind === "bus" ? "--bus" : "--route"));
+    else add(leg.line, leg.kind, css(leg.kind === "metro" ? `--${metroLine(leg.lines[0])}` : leg.kind === "bus" ? busColour(busHue(leg.lines[0])) : "--route"));
   }
   return found;
 }

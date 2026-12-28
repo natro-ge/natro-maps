@@ -1,6 +1,5 @@
 /* The panels about places: the first one, a place, a kind of place on the map, how far one gets, and what's saved. */
-import { $, app, call, capital, close, doing, h, icon, kindIcon, kindWords, long, menu, metresBetween, open, openWords, panel, placeName, placeNote, redraw,
-  redrawBar, store, tell, top, under, wide } from "./core.js";
+import { $, app, call, capital, close, doing, h, icon, kindIcon, kindWords, long, menu, metresBetween, open, openWords, panel, placeName, placeNote, redraw, redrawBar, store, tell, top, under, wide, numbered } from "./core.js";
 import { asOwn, called, field, LABELS, many, own, pointOf, rowOf, same, searchBar, slim } from "./find.js";
 import { centre, clear, css, dot, feature, fit, flyTo, map, onAsk, onTap, pin, put, sheetTop } from "./map.js";
 import { canPull, goTo, pullTo, reopen, startFrom, stopAt } from "./trip.js";
@@ -51,7 +50,7 @@ panel("place", {
       if (about.every) facts.push(["metro", `A train about every ${about.every} min now`]);
       for (const { towards, times } of about.trains || []) facts.push(["clock", `To ${towards}: ${times.join(", ")}`, "", "By the timetable, not live"]);
       if (about.address) facts.push(["pin", about.address]);
-      if (about.buses?.length) facts.push(["bus", about.buses.length > 14 ? `${about.buses.slice(0, 14).join(", ")} and ${about.buses.length - 14} more` : about.buses.join(", "), "", data.stop ? "" : "Buses that stop nearby"]);
+      if (about.buses?.length) facts.push(["bus", h("span", { class: "numbers" }, about.buses.slice(0, 21).map(one => numbered(one)), about.buses.length > 21 && ` and ${about.buses.length - 21} more`), "", data.stop ? "" : "Buses that stop nearby"]);
     }
     return [h("header", { class: "place-head" }, h("h2", {}, name || h("span", { class: "bone wide" })), place.ka && h("p", { class: "ka", lang: "ka" }, place.ka),
         h("p", { class: "soft" }, (about ? placeNote(data.stop ? { ...about, kind: "bus stop" } : about) : placeNote(place)) || (failed ? "" : "Looking it up"))),

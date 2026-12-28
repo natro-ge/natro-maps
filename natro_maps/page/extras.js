@@ -1,5 +1,5 @@
 /* The rest: the map's layers, measuring, warnings about a trip, recorded drives, heads-ups and sharing. */
-import { $, app, call, clock, close, distance, doing, h, icon, into, long, menu, metresBetween, open, panel, redraw, store, tell, top, wide } from "./core.js";
+import { $, app, call, clock, close, distance, doing, h, icon, into, long, menu, metresBetween, open, panel, redraw, store, tell, top, wide, busColour } from "./core.js";
 import { head } from "./places.js";
 import { clear, css, feature, fit, look, looks, onTap, put, stick } from "./map.js";
 import { reopen, stopWords } from "./trip.js";
@@ -84,8 +84,8 @@ const bring = {
 const tbilisiDay = () => new Date().toLocaleString("en-US", { timeZone: "Asia/Tbilisi" });
 export function overlay() {
   const lines = looks.lines && network, metro = (looks.lines || looks.trains) && network, shown = roads.length ? roads : looks.speeds ? speeds : [], fill = css("--p"), edge = css("--case");
-  put("buses", lines ? [feature(network.buses, { colour: css("--bus") }, "MultiLineString")] : []);
-  put("bus-stops", lines ? network.stops.filter(([lng, lat, , rustavi]) => !cityStop([lng, lat], rustavi)).map(([lng, lat, name]) => feature([lng, lat], { name, colour: css("--bus"), fill }, "Point")) : []);
+  put("buses", lines ? ["minibus", "tbilisi", "rustavi"].map(hue => feature(network.buses[hue], { colour: css(busColour(hue)) }, "MultiLineString")) : []);
+  put("bus-stops", lines ? network.stops.filter(([lng, lat, , hue]) => !cityStop([lng, lat], hue === "rustavi")).map(([lng, lat, name, hue]) => feature([lng, lat], { name, colour: css(busColour(hue)), fill }, "Point")) : []);
   const hue = one => css(/saburtalo/i.test(one.name) ? "--green" : "--red");
   put("metro", metro ? network.metro.map(one => feature(one.line, { colour: hue(one), case: edge })) : []);
   put("stations", metro ? network.metro.flatMap(one => one.stations.map(({ name, lng, lat }) => feature([lng, lat], { name, colour: hue(one), fill }, "Point"))) : []);
