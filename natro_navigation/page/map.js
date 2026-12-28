@@ -3,7 +3,7 @@ import { $, app, h, icon, store, tell, wide } from "./core.js";
 
 export let map = null;
 let drawn = false;  // the style is in, so layers can be added
-export const looks = { sat: store.get("satellite", false), traffic: store.get("traffic", false), jams: store.get("jams", false), lines: store.get("lines", false), speeds: store.get("speeds", false) };
+export const looks = { sat: store.get("satellite", false), traffic: store.get("traffic", false), jams: store.get("jams", false), lines: store.get("lines", false), speeds: store.get("speeds", false), fleet: store.get("fleet", false) };
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 const EMPTY = { type: "FeatureCollection", features: [] };
 const data = {};  // what each source holds, kept because changing the style throws the sources away
@@ -19,6 +19,8 @@ const LAYERS = [
   ["metro-case", "metro", "line", { "line-color": ["get", "case"], "line-width": width(5, 11) }, ROUND],
   ["metro", "metro", "line", { "line-color": ["get", "colour"], "line-width": width(3, 7) }, ROUND],
   ["roads", "roads", "line", { "line-color": ["get", "colour"], "line-width": width(3, 7) }, ROUND],
+  ["bus-line-case", "bus-line", "line", { "line-color": ["get", "case"], "line-width": width(5.5, 11) }, ROUND],
+  ["bus-line", "bus-line", "line", { "line-color": ["get", "colour"], "line-width": width(3.2, 7) }, ROUND],
   ["others-case", "others", "line", { "line-color": CASE, "line-width": width(6, 10) }, ROUND],
   ["others", "others", "line", { "line-color": ["get", "colour"], "line-width": width(3.8, 6.5) }, ROUND],
   ["lit", "lit", "line", { "line-color": ["get", "colour"], "line-width": width(16, 26), "line-opacity": 0.32 }, ROUND],
@@ -26,6 +28,8 @@ const LAYERS = [
   ["chosen", "chosen", "line", { "line-color": ["get", "colour"], "line-width": width(5, 9.5) }, ROUND, ["!=", ["get", "kind"], "walk"]],
   ["walks", "chosen", "line", { "line-color": ["get", "colour"], "line-width": 4.5, "line-dasharray": [0.1, 1.8] }, ROUND, ["==", ["get", "kind"], "walk"]],
   ["bus-stops", "bus-stops", "circle", { "circle-radius": width(2, 6), "circle-color": ["get", "fill"], "circle-stroke-width": 2, "circle-stroke-color": ["get", "colour"] }, {}, null, 13.2],
+  ["city-stops", "city-stops", "circle", { "circle-radius": width(2, 7), "circle-color": ["get", "colour"], "circle-stroke-width": 2, "circle-stroke-color": ["get", "fill"] }, {}, null, 12.5],
+  ["line-stops", "line-stops", "circle", { "circle-radius": width(1.5, 7), "circle-color": ["get", "fill"], "circle-stroke-width": width(1.2, 3), "circle-stroke-color": ["get", "colour"] }],
   ["stations", "stations", "circle", { "circle-radius": width(3, 7), "circle-color": ["get", "fill"], "circle-stroke-width": width(2, 3.5), "circle-stroke-color": ["get", "colour"] }],
   ["grip", "chosen", "line", { "line-color": "#000", "line-width": 24, "line-opacity": 0.01 }, ROUND, ["==", ["get", "kind"], "drive"]],
   ["ruler", "ruler", "line", { "line-color": ["get", "colour"], "line-width": 3 }, ROUND],
@@ -33,7 +37,7 @@ const LAYERS = [
   ["spot-names", "spots", "symbol", { "text-color": ["get", "ink"], "text-halo-color": ["get", "fill"], "text-halo-width": 1.6 },
     { "text-field": ["get", "name"], "text-size": 13, "text-font": ["DIN Pro Medium", "Arial Unicode MS Regular"], "text-offset": [0, 1.1], "text-anchor": "top", "text-optional": true }, null, 14],
 ];
-const CLICKED = ["others", "spots", "stations", "bus-stops", "roads"];
+const CLICKED = ["others", "spots", "stations", "line-stops", "city-stops", "bus-stops", "roads"];
 /* Live traffic: thin, and only on the roads people drive far on. The smaller ones come as one zooms in. */
 const BIG = ["motorway", "motorway_link", "trunk", "trunk_link", "primary"], MIDDLE = [...BIG, "secondary"], SMALL = [...MIDDLE, "tertiary", "link"];
 const only = names => ["match", ["get", "class"], names, true, false];
@@ -162,7 +166,7 @@ function clicked(e) {
     } catch { /* a style without them */ }
   }
   const what = hit ? { layer: hit.layer.id, ...hit.properties, at: hit.geometry.type === "Point" ? hit.geometry.coordinates : null }
-    : named ? { layer: "named", name: named.properties.name || named.properties.name_en || "", at: named.geometry?.type === "Point" ? named.geometry.coordinates : null } : null;
+    : named ? { layer: "named", bus: [named.properties.transit_mode, named.properties.mode].includes("bus"), name: named.properties.name || named.properties.name_en || "", at: named.geometry?.type === "Point" ? named.geometry.coordinates : null } : null;
   for (const take of [...taps]) if (take(e.lngLat, what)) return;
 }
 let asked = () => {};

@@ -4,13 +4,15 @@ import { finding, many, NAMED, pointOf, stopFinding } from "./find.js";
 import { findMe, map, sheetTop, startMap } from "./map.js";
 import { openPlace } from "./places.js";
 import { reopen } from "./trip.js";
+import "./buses.js";
+import { startMoving } from "./moving.js";
 import { listen, measure, measuring, startLayers, stopMeasuring, toggleLayers, unpacked, you } from "./extras.js";
 
 /* Around the map */
 const CHIPS = { pharmacy: "Pharmacy", fuel: "Fuel", grocery: "Grocery", cafe: "Cafe", atm: "ATM", parking: "Parking", metro: "Metro" };
 function chips() {
   const kinds = app.setup.kinds.filter(kind => !NAMED.includes(kind)), first = Object.keys(CHIPS).filter(kind => kinds.includes(kind)), rest = kinds.filter(kind => !first.includes(kind));
-  $("chips").replaceChildren(...first.map(kind => h("button", { type: "button", onclick: () => open("kind", { kind }) }, icon(kindIcon(kind), 18), CHIPS[kind])),
+  $("chips").replaceChildren(...(app.setup.buses ? [h("button", { type: "button", onclick: () => open("buses", {}) }, icon("bus", 18), "Buses")] : []), ...first.map(kind => h("button", { type: "button", onclick: () => open("kind", { kind }) }, icon(kindIcon(kind), 18), CHIPS[kind])),
     ...(rest.length ? [h("button", { type: "button", "aria-haspopup": "menu", "aria-label": "More kinds of place", title: "More", onclick: e => menu(e.currentTarget, "", rest.map(kind => [kindIcon(kind), many(kind), () => open("kind", { kind })])) }, icon("more", 18))] : []));
 }
 $("light").addEventListener("click", () => theme.set(theme.dark ? "light" : "dark"));
@@ -105,6 +107,7 @@ async function begin() {
   const query = new URLSearchParams(location.search);
   app.setup = await call("/api/setup");
   startMap();
+  startMoving();
   chips();
   $("layers").hidden = !map;
   const [saved, commutes] = await Promise.all([app.setup.saves ? call("/api/saved").catch(() => null) : null, app.setup.commutes ? call("/api/commutes").catch(() => null) : null]);
@@ -117,6 +120,8 @@ async function begin() {
   if (saved) await bringHome();
   try {
     if (query.has("trip")) reopen(unpacked(query.get("trip")));
+    if (query.has("stop") && app.setup.buses) open("bus-stop", { id: String(unpacked(query.get("stop")).id) });
+    if (query.has("line") && app.setup.buses) { const { id, pattern } = unpacked(query.get("line")); open("bus-line", { id: String(id), pattern }); }
     if (query.has("place")) openPlace(unpacked(query.get("place")), { fly: true });
   } catch { tell("That link isn't whole. Ask for it again.", { bad: true }); }
 }

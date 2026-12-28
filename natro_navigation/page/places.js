@@ -68,7 +68,7 @@ panel("place", {
         button({ icon: "route", label: "Start from here", does: () => startFrom(place) }))];
   },
 });
-function inView([lng, lat]) {
+export function inView([lng, lat]) {
   if (!map) return true;
   const { x, y } = map.project([lng, lat]), left = wide.matches ? $("side").getBoundingClientRect().right : 0;
   return x > left + 30 && x < innerWidth - 30 && y > 90 && y < sheetTop() - 30;

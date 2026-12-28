@@ -4,6 +4,7 @@ import { centre, whereAmI } from "./map.js";
 import { openPlace } from "./places.js";
 import { goTo, openTrip, reopen, say, tripWords } from "./trip.js";
 import { you } from "./extras.js";
+import { busRows } from "./buses.js";
 
 /* A place anywhere in the page: { name, lat, lng } with, when they're known, id, ka, kind, area, open. */
 export const pointOf = place => ({ name: place.name, lat: place.lat, lng: place.lng });
@@ -77,6 +78,7 @@ async function offered(want, text, choose, signal) {
   if (want === "look") found.push(...app.setup.kinds.filter(kind => !NAMED.includes(kind) && [kind, kindWords(kind).toLowerCase(), many(kind).toLowerCase()].some(one => one.startsWith(low)))
     .slice(0, 3).map(kind => ({ icon: kindIcon(kind), label: many(kind), note: "On this part of the map", does: () => open("kind", { kind }) })));
   const { lng, lat } = centre();
+  if (want === "look" && app.setup.buses) found.push(...await busRows(text, signal));
   const places = text.length < 2 ? [] : (await call(`/api/places?q=${encodeURIComponent(text)}&lat=${lat.toFixed(4)}&lng=${lng.toFixed(4)}`, null, { signal })).places;
   found.push(...places.map(place => placeRow(place, one => choose(want === "stop" ? { place: { ...one, name: placeName(one) } } : { ...one, name: placeName(one) }))));
   if (want === "look" && app.setup.reads && text.length > 7 && /\s/.test(text)) {

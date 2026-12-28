@@ -32,6 +32,7 @@ cd ~/natro-navigation && cp .env.example .env && chmod 600 .env && nano .env
 | `MAPBOX_TOKEN` | The same as on the PC |
 | `NATRO_NAVIGATION_TOKEN` | A new secret (`openssl rand -hex 32`), and the same one in Natro's `.env` |
 | `CLAUDE_CODE_OAUTH_TOKEN` | For the sentence box on your plan: the same one as in Natro's `.env`, from `claude setup-token`. It lasts a year; renew it in both. Yours only: friends don't get the box unless there's an `ANTHROPIC_API_KEY` instead |
+| `RUSTAVI_BUS_KEY` | The same as on the PC, for Rustavi's buses |
 | `NATRO_NAVIGATION_OWNER` | Your Tailscale login, so your phone counts as you. Needed when the VPS joined Tailscale with a tag |
 | `VALHALLA_USER` | What `echo "$(id -u):$(id -g)"` says |
 | `VALHALLA_MEMORY`, `VALHALLA_THREADS` | `700m` and `2` |

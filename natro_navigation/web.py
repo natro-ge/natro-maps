@@ -19,6 +19,7 @@ from starlette.middleware.gzip import GZipMiddleware
 
 from natro_navigation import ask, days, hours, roads
 from natro_navigation.access import HEADER as access_header
+from natro_navigation.buses import order
 from natro_navigation.connect import commute, problem, say_problems, told_as
 from natro_navigation.errors import TrafficError, Unavailable
 from natro_navigation.history import MOST_POINTS, Fix
@@ -76,10 +77,11 @@ class Fixes(BaseModel):
 
 
 def create(planner, reader=None, map_token=None, watch=None, history=None, owners=frozenset(), access=None, owntracks=None,
-           saved=None, now=lambda: datetime.now(ask.TBILISI)):
+           saved=None, buses=None, now=lambda: datetime.now(ask.TBILISI)):
     """planner: planner.Planner. watch: watch.Watch. history: history.History. owners: the owner's logins.
     access: access.Access, on the public address: nobody gets anything without its word. owntracks: the address for the
-    OwnTracks app when it isn't the page's own, as the app can't sign in there. saved: saved.Saved."""
+    OwnTracks app when it isn't the page's own, as the app can't sign in there. saved: saved.Saved. buses: buses.Buses,
+    Rustavi's."""
     places, streets = planner.places, roads.Streets(planner.places, planner.engine)
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     say_problems(app)
@@ -111,7 +113,8 @@ def create(planner, reader=None, map_token=None, watch=None, history=None, owner
         lines = sorted({place.line for place in places.all if place.category == "metro" and place.line})
         return {"kinds": places.categories, "metro_lines": lines, "reads": reads(who(request, owners)),
                 "map_token": map_token, "transit": planner.transit is not None, "commutes": watch is not None,
-                "drives": history is not None, "owntracks": owntracks, "saves": saved is not None}
+                "drives": history is not None, "owntracks": owntracks, "saves": saved is not None,
+                "buses": buses is not None}
 
     def reads(person):
         """A Claude plan is its owner's only. With an API key, everyone's sentences are read."""
@@ -151,7 +154,13 @@ def create(planner, reader=None, map_token=None, watch=None, history=None, owner
             told["buses"], metro = planner.transit.lines_at(place.lat, place.lng, 200 if place.category == "metro" else 300)
             if place.category == "metro" and (line := metro.get(place.line.split(" (")[0])):
                 told["every"] = round(planner.transit.every(line, days.part(moment)) / 60)
+        told["buses"] = with_city(told["buses"], place.lat, place.lng, 300)
         return told
+
+    def with_city(numbers, lat, lng, metres):
+        """The buses near a point, with those of Rustavi that OpenStreetMap doesn't know."""
+        more = buses.near(lat, lng, metres) - set(numbers) if buses else ()
+        return sorted([*numbers, *more], key=order) if more else numbers
 
     @app.get("/api/spot")
     def spot(lat: float, lng: float, name: str = "", stop: bool = False):
@@ -164,8 +173,9 @@ def create(planner, reader=None, map_token=None, watch=None, history=None, owner
         house = places.near(lat, lng, 60, houses=True)
         named = next((one.name for one in known if one.name != one.category), "") or places.area(lat, lng)
         label = house[0][1].name if house else f"Near {named}" if named else f"{lat:.5f}, {lng:.5f}"
-        buses = planner.transit.lines_at(lat, lng, 30 if stop else 300)[0] if planner.transit else []
-        return {"label": label, "area": places.area(lat, lng), "buses": buses, "place": about(place, moment) if place else None}
+        far = 30 if stop else 300
+        stopping = with_city(planner.transit.lines_at(lat, lng, far)[0] if planner.transit else [], lat, lng, far)
+        return {"label": label, "area": places.area(lat, lng), "buses": stopping, "place": about(place, moment) if place else None}
 
     @app.get("/api/reach")
     def reach(lat: float, lng: float):
@@ -279,6 +289,8 @@ def create(planner, reader=None, map_token=None, watch=None, history=None, owner
         drives_of(app, history, owners)
     if saved:
         saved_of(app, saved, owners)
+    if buses:
+        buses_of(app, buses, planner)
     app.mount("/", StaticFiles(directory=PAGE))
     app.add_middleware(GZipMiddleware, minimum_size=2000)  # the lines on the map are long
     return app
@@ -300,6 +312,31 @@ def saved_of(app, saved, owners):
     @app.delete("/api/saved/{id}")
     def unsave(id: str, request: Request):
         return saved.remove(who(request, owners), id)
+
+
+def buses_of(app, buses, planner):
+    @app.get("/api/buses")
+    def all_buses():
+        return buses.overview()
+
+    @app.get("/api/buses/find")
+    def find_buses(q: str = ""):
+        return buses.find(q[:100])
+
+    @app.get("/api/buses/line")
+    def bus_line(id: str):
+        return buses.line(id)
+
+    @app.get("/api/buses/stop")
+    def bus_stop(id: str):
+        told = buses.stop(id)
+        # Tbilisi's own buses stop at some of them too. Nothing is known of their times.
+        told["others"] = planner.transit.others_at(told["lat"], told["lng"], 30) if planner.transit else []
+        return told
+
+    @app.get("/api/buses/live")
+    def live_buses(line: str = "", everything: bool = False):
+        return buses.live(line or None, everything)
 
 
 def commutes_of(app, planner, watch, owners):

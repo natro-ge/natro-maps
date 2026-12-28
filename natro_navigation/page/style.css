@@ -312,6 +312,36 @@ body:not([data-panel=home], [data-panel=kind], [data-panel=place]) #chips, .star
 .pin i { position: absolute; left: 12px; top: 12px; width: 10px; height: 10px; border-radius: 50%; background: var(--p); }
 .dot { width: 18px; height: 18px; border: 5px solid var(--ink); border-radius: 50%; background: var(--p); box-shadow: 0 0 0 2px var(--p); pointer-events: none; z-index: 1; }
 .badge { display: grid; place-items: center; width: 30px; height: 30px; border: 2px solid var(--p); border-radius: 50%; background: var(--acc); color: var(--on); box-shadow: var(--shadow); pointer-events: none; z-index: 2; }
+/* Rustavi's buses: a disc with the number, and a nose that points where it's going */
+.bus { display: grid; place-items: center; min-width: 30px; height: 30px; padding: 0 5px; border: 2px solid var(--case); border-radius: 15px; background: var(--bus); color: var(--p); box-shadow: var(--lift); font: 700 13px/1 Figtree, "Noto Sans Georgian", sans-serif; text-align: center; z-index: 1; }
+.bus span { position: relative; }
+.bus::after { content: ""; position: absolute; inset: -9px; border-radius: 50%; }  /* room for a finger */
+.bus i { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform: rotate(var(--turn)); }
+.bus i::before { content: ""; position: absolute; left: -6px; top: -23px; border: 6px solid transparent; border-top: 0; border-bottom: 8px solid var(--bus); filter: drop-shadow(0 0 1px var(--case)) drop-shadow(0 0 1px var(--case)); }
+.bus.lost i { display: none; }
+.bus.mine { z-index: 2; } .bus:hover, .bus:focus-visible { z-index: 4; }
+.bus.on { z-index: 3; background: var(--acc); color: var(--on); } .bus.on i::before { border-bottom-color: var(--acc); }
+.bus.aside { opacity: .5 !important; }
+.bus.old { opacity: .65 !important; filter: grayscale(1); }
+.far .bus:not(.mine, .on) { min-width: 14px; width: 14px; height: 14px; padding: 0; } .far .bus:not(.mine, .on) :is(span, i) { display: none; }
+.number { flex: none; display: grid; place-items: center; min-width: 38px; height: 28px; padding: 0 6px; border-radius: 8px; background: var(--bus); color: var(--p); font-weight: 700; font-variant-numeric: tabular-nums; }
+.number.big { min-width: 48px; height: 38px; border-radius: 10px; font-size: 20px; }
+.bus-head { display: flex; align-items: flex-start; gap: 12px; } .bus-head > div { flex: 1; min-width: 0; }
+.row:has(> .number) b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } .row:has(> .number) [lang=ka] { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .tail { flex: none; font-weight: 600; font-size: 14px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.due { text-align: right; } .due b, .due small { display: block; line-height: 1.25; } .due b { font-size: 16px; }
+.due.live, .due.live small { color: var(--green); } .due.live small::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 5px; border-radius: 50%; background: currentColor; }
+.coming { display: flex; align-items: center; gap: 5px; color: var(--bus); }
+.calls .row { position: relative; min-height: 48px; }
+.calls .row > i { flex: none; position: relative; z-index: 1; width: 14px; height: 14px; margin-left: 4px; border: 3px solid var(--bus); border-radius: 50%; background: var(--p); }
+.calls .row > i.here { background: var(--bus); box-shadow: 0 0 0 4px var(--hi); }
+.calls .row::before { content: ""; position: absolute; left: 25px; top: 0; bottom: 0; width: 4px; background: var(--bus); }
+.calls li:first-child .row::before { top: 50%; } .calls li:last-child .row::before { bottom: 50%; }
+.segments.wide { width: 100%; } .segments.wide button { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 8px; }
+.table { width: 100%; margin-top: 6px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.table tr { border-top: 1px solid var(--line); } .table th { width: 40px; padding: 6px 0; text-align: left; vertical-align: top; font-weight: 700; }
+.table td { display: flex; flex-wrap: wrap; gap: 2px 4px; padding: 5px 0; } .table span { min-width: 30px; padding: 1px 4px; border-radius: 6px; text-align: center; }
+.table .past { color: var(--soft); } .table .next { background: var(--bus); color: var(--p); font-weight: 700; }
 .tag { display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px 0 9px; border-radius: 11px; background: var(--p); color: var(--ink); box-shadow: var(--shadow); font: 600 14px/1 Figtree, sans-serif; white-space: nowrap; font-variant-numeric: tabular-nums; z-index: 1; }
 .tag:hover, .tag:focus-visible { z-index: 5; }
 .tag:not(:disabled):hover { background: var(--hi); }

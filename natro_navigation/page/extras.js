@@ -3,6 +3,7 @@ import { $, app, call, clock, close, distance, doing, h, icon, into, long, menu,
 import { head } from "./places.js";
 import { clear, css, feature, fit, look, looks, onTap, put, stick } from "./map.js";
 import { reopen, stopWords } from "./trip.js";
+import { cityStop, guide } from "./moving.js";
 
 /* Sharing: the place or the trip is in the link itself, nothing is kept for it. */
 const packed = what => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(what)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -37,7 +38,7 @@ function layers() {
   } }, h("span", { class: "two" }, h("b", {}, words), h("small", {}, note)), h("i"));
   const shade = (to, words) => h("button", { type: "button", "aria-pressed": String(theme.kept === to), onclick: () => { theme.set(to); fill(); } }, words);
   return [h("div", { class: "types", role: "group", "aria-label": "Kind of map" }, type(false, "Map"), type(true, "Satellite")),
-    h("div", {}, flip("traffic", "Live traffic", "Main roads, right now"), flip("jams", "Traffic jams only", "Just where it's slow"), app.setup.transit && flip("lines", "Metro and bus", "Lines, stations and stops"),
+    h("div", {}, flip("traffic", "Live traffic", "Main roads, right now"), flip("jams", "Traffic jams only", "Just where it's slow"), app.setup.transit && flip("lines", "Metro and bus", "Lines, stations and stops"), app.setup.buses && flip("fleet", "Rustavi's buses, live", "Where each one is, every half a minute"),
       app.setup.drives && flip("speeds", "My road speeds", "Learnt from your drives, at this hour")),
     h("div", { class: "segments", role: "group", "aria-label": "Light or dark" }, shade("light", "Light"), shade("dark", "Dark"), shade("auto", "Auto"))];
 }
@@ -63,7 +64,11 @@ $("layers-panel").addEventListener("keydown", e => { if (e.key === "Escape") { e
 
 let network = null, speeds = [];
 const bring = {
-  async lines() { network ??= await call("/api/lines"); },
+  async lines() {
+    network ??= await call("/api/lines");
+    if (app.setup.buses) await guide().catch(() => {});  // its stops take the place of the map's own in Rustavi
+  },
+  fleet: () => guide(),
   async speeds() {
     const now = new Date(tbilisiDay()), day = now.getDay() === 0 ? "sunday" : now.getDay() === 6 ? "saturday" : "working";
     speeds = (await call(`/api/jams?day=${day}&hour=${now.getHours()}`)).roads;
@@ -74,7 +79,7 @@ const tbilisiDay = () => new Date().toLocaleString("en-US", { timeZone: "Asia/Tb
 export function overlay() {
   const lines = looks.lines && network, shown = roads.length ? roads : looks.speeds ? speeds : [], fill = css("--p"), edge = css("--case");
   put("buses", lines ? [feature(network.buses, { colour: css("--bus") }, "MultiLineString")] : []);
-  put("bus-stops", lines ? network.stops.map(([lng, lat, name]) => feature([lng, lat], { name, colour: css("--bus"), fill }, "Point")) : []);
+  put("bus-stops", lines ? network.stops.filter(([lng, lat, , rustavi]) => !cityStop([lng, lat], rustavi)).map(([lng, lat, name]) => feature([lng, lat], { name, colour: css("--bus"), fill }, "Point")) : []);
   const hue = one => css(/saburtalo/i.test(one.name) ? "--green" : "--red");
   put("metro", lines ? network.metro.map(one => feature(one.line, { colour: hue(one), case: edge })) : []);
   put("stations", lines ? network.metro.flatMap(one => one.stations.map(({ name, lng, lat }) => feature([lng, lat], { name, colour: hue(one), fill }, "Point"))) : []);
@@ -83,7 +88,9 @@ export function overlay() {
 addEventListener("paint", () => { overlay(); if (token()) layersButton(); });
 export async function startLayers() {
   layersButton();
-  for (const name of ["lines", "speeds"]) if (looks[name]) try { await bring[name](); } catch { looks[name] = false; }
+  if (!app.setup.buses) looks.fleet = false;
+  for (const name of ["lines", "speeds", "fleet"]) if (looks[name]) try { await bring[name](); } catch { looks[name] = false; }
+  dispatchEvent(new Event("looks"));
   overlay();
 }
 

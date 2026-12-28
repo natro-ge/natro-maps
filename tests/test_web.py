@@ -41,13 +41,13 @@ def test_the_page_and_what_it_needs():
     app = client(map_token="pk.public")
     page = app.get("/")
     assert page.status_code == 200 and "frame-ancestors 'none'" in page.headers["content-security-policy"]
-    assert all(app.get(f"/{file}").status_code == 200 for file in ("main.js", "core.js", "map.js", "find.js", "places.js", "trip.js", "extras.js", "theme.js", "style.css",
+    assert all(app.get(f"/{file}").status_code == 200 for file in ("main.js", "core.js", "map.js", "find.js", "places.js", "trip.js", "extras.js", "buses.js", "moving.js", "theme.js", "style.css",
                                                                  "app.webmanifest", "icons/192.png", "icons/512.png", "icons/180.png", "icon.svg",
                                                                  "fonts/figtree.woff2", "fonts/noto-sans-georgian.woff2"))
     setup = app.get("/api/setup").json()
     assert setup == {"kinds": ["metro", "pharmacy"], "metro_lines": ["First (1)", "Second (2)"], "reads": False,
                      "map_token": "pk.public", "transit": False, "commutes": False, "drives": False, "owntracks": None,
-                     "saves": False}
+                     "saves": False, "buses": False}
     assert app.get("/api/places", params={"q": "rust"}).json()["places"][0]["name"] == "Rustavi"
 
 

@@ -7,11 +7,13 @@
 Still open:
 - **How good Mapbox is here.** It has live traffic and sees the morning peak (checked late on 2026-12-25 and in the peak on Monday 2026-12-28). Not yet compared with Google Maps or your own drives.
 - **On a real phone:** recording a drive from the page and from OwnTracks has been tried only with made-up GPS.
-- **Metro and bus times are estimates.** The real intervals of the lines you use go into `natro_navigation/timetable.json`.
+- **Metro and bus times in trips are estimates.** The real intervals of the lines you use go into `natro_navigation/timetable.json`.
+- **Rustavi's buses.** The guide and the live buses are built (2026-12-28), and not on the VPS yet. Next, in this order: trips by the real timetable, a history of when buses pass their stops, and what can be built on that (last-bus warnings, usual delays, slow streets). There's no written word on how much one may ask the city's server, and its key is the public website's: ask the city for both.
 - **Natro's history.** She keeps her replies, so a spoken "45 minutes" from Mapbox is kept there. The tool's own result isn't logged, and heads-ups have no times in them. Decide before friends use it.
 - **City-wide jams from buses** stay off until Tbilisi Transport Company agrees. Nobody has asked them yet.
 
 What building it showed:
+- Rustavi's bus server: 14 of 16 lines work, and their stops are within 9 m of their lines. In a minute of watching 99 buses, none went back or jumped once the direction and the next stop were used to choose between two parts of a line. Timetables reach 7 days ahead, so a kept copy is right for a week.
 - Valhalla's default matrix search is wrong for us: over 9 s and 1.2 GB for one place to 860 pharmacies, and up to 4 minutes off its own routes on 5 of 144 pairs. `timedistancematrix` takes 0.6 s and matched all 144. The engine used about 420 MB after a run of five-stop trips. The VPS's free memory hasn't been measured.
 - The engine's times aren't a true lower bound: its speeds are estimates. The solver takes 80% of them as the least possible (`solver.OPTIMISM`), under the lowest seen in one night's check.
 - Valhalla's averages file wins over any speed on a road, and gave 60-80 km/h highways 35. `scripts/build_data.py` now sets main roads from their speed limits and writes its own file for the small ones. Never from Mapbox's times: its terms forbid that.
@@ -47,7 +49,7 @@ Requests it must answer:
 | Mapbox lists Georgia with live and typical traffic. 100,000 free route requests a month. Each answer has both `duration` and `duration_typical` | Live provider. Results are shown, **never stored** (its terms, 2.10.1) |
 | Yandex's extended licence allows storing results | Paid fallback if we ever want bought history |
 | OSM here: 23 metro stations, 48 entrances, about 1,550 turn restrictions, 499 bus route entries (496 with stops, Rustavi's included) | Roads, places and the transit network are free to copy and keep |
-| Only 18 of those 499 bus entries carry intervals or hours. No official timetable feed found | Bus waiting times start as estimates |
+| Only 18 of those 499 bus entries carry intervals or hours. No official timetable feed found then (Rustavi's was found later) | Bus waiting times start as estimates |
 | Natro already has Google trips (`travel.py`) and a pattern for talking to a separate program (`finance.py`) | Same connector pattern; `travel.py` stays for plain trips |
 
 ### Ways to build it
@@ -94,6 +96,7 @@ Turn-by-turn driving is handed to Google Maps by link, as Natro does now. Mapbox
 | `natro_navigation/places.py` | OSM places and house numbers, Georgian and English names; metro stops use entrances, not station centres |
 | `natro_navigation/transit.py` | Metro, bus and walking search over a network built from OSM |
 | `natro_navigation/timetable.json`, `days.py` | How often lines run; working days, holidays and hours |
+| `natro_navigation/buses.py`, `bus_api.py`, `track.py` | Rustavi's buses: the guide kept on disk and what's live; asking the city's server gently; where a bus is along its line |
 | `natro_navigation/planner.py` | Car, metro and bus, and park and ride, compared |
 | `natro_navigation/watch.py`, `saved.py` | Saved commutes and heads-ups; each person's places and trips |
 | `natro_navigation/history.py`, `learn.py` | GPS trips to road speeds to weekly patterns; those into the engine each night |

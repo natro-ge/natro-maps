@@ -15,6 +15,7 @@ import uvicorn
 
 from natro_navigation import connect, web
 from natro_navigation.access import PORT as access_port, Access
+from natro_navigation.buses import Buses
 from natro_navigation.cli import load_env
 from natro_navigation.engine import Valhalla
 from natro_navigation.errors import TrafficError
@@ -49,16 +50,18 @@ def main():
     watch, history = Watch(planner, Commutes()), History(engine, places)
     public = os.environ.get("MAPBOX_TOKEN", "")
     parts = (drawing, reader_from_env(), public if public.startswith("pk.") else None, watch, history, owners())
-    saved = Saved()
-    apps = [(web.create(*parts, saved=saved), page)]
+    # One for both pages, so whatever's looked at is fetched once.
+    saved, buses = Saved(), Buses.from_env()
+    apps = [(web.create(*parts, saved=saved, buses=buses), page)]
     if access:
-        apps.append((web.create(*parts, access, os.environ.get("NATRO_NAVIGATION_OWNTRACKS"), saved), access_port))
+        apps.append((web.create(*parts, access, os.environ.get("NATRO_NAVIGATION_OWNTRACKS"), saved,
+                                buses), access_port))
     if token := os.environ.get("NATRO_NAVIGATION_TOKEN"):
         apps.append((connect.create(planner, token, watch), connector))
     else:
         print("No NATRO_NAVIGATION_TOKEN in .env: Natro can't ask.")
     stop = threading.Event()
-    for work in ([watch] if planner.provider else []) + [history]:
+    for work in ([watch] if planner.provider else []) + [history] + ([buses] if buses else []):
         threading.Thread(target=work.run, args=(stop,), daemon=True).start()
     print(f"Natro Navigation is at http://127.0.0.1:{page}", flush=True)
     try:

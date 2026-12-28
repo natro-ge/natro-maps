@@ -582,6 +582,12 @@ class Transit:
                     metro[line.name] = line
         return sorted(buses, key=lambda ref: (len(ref), ref)), metro
 
+    def others_at(self, lat, lng, metres):
+        """The buses around a point that aren't Rustavi's."""
+        return sorted({line.ref for _, stop in self.near((lng * METRES * ACROSS, lat * METRES), metres)
+                       for index, _ in self.at[stop] if (line := self.lines[index]).kind == "bus"
+                       and not line.sort.startswith("rustavi")}, key=lambda ref: (len(ref), ref))
+
     def network(self):
         """The metro's lines and stations, the buses' streets and their stops, as light as a map needs them."""
         metro, buses = {}, set()
@@ -594,7 +600,9 @@ class Transit:
             else:  # many go by the same streets: each stretch is drawn once
                 light = lighter(shape, 8)
                 buses.update(tuple(sorted(pair)) for pair in zip(light, light[1:]) if pair[0] != pair[1])
-        stops = [[round(self.points[i].lng, 5), round(self.points[i].lat, 5), self.points[i].name]
+        # The last: whether only Rustavi's buses stop there. The city's own stops are better known (buses.py).
+        stops = [[round(self.points[i].lng, 5), round(self.points[i].lat, 5), self.points[i].name,
+                  bool(self.at[i]) and all(self.lines[index].sort.startswith("rustavi") for index, _ in self.at[i])]
                  for i, stop in enumerate(self.stops) if stop[1] == "bus"]
         return {"metro": list(metro.values()), "buses": sorted(buses), "stops": stops}
 
