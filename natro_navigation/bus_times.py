@@ -1,16 +1,32 @@
-"""Rustavi's real departures, for trips: the city's own lines (buses.py) in the place of OpenStreetMap's.
+"""Real departures of buses, for trips: a city's own lines (buses.py) in the place of OpenStreetMap's.
 
-joined() gives the network with them. Their buses are waited for until they come, by the clock, where the metro and
-Tbilisi's buses are only known by how often they go. The timetable doesn't allow for traffic, and neither does this.
+joined() gives the network with them. Their buses are waited for until they come, by the clock, where the metro is
+only known by how often it goes. The timetable doesn't allow for traffic, and neither does this.
 """
+from array import array
 from bisect import bisect_left
 from dataclasses import replace
 from datetime import datetime, timedelta
 
-from natro_navigation.buses import DAY_ENDS, town
+from natro_navigation.buses import DAY_ENDS, RUSTAVI, town
 from natro_navigation.days import TBILISI
 from natro_navigation.track import unpack
 from natro_navigation.transit import LONGEST, Line, Transit
+
+
+class Around:
+    """The times at each stop, in seconds since 1970, of some days. A stop's are worked out when it's asked about: a
+    trip looks at few of the thousands."""
+
+    def __init__(self, days, count):
+        """days: [(midnight, times at each stop)]. count: how many stops."""
+        self.days, self.count, self.kept = days, count, {}
+
+    def __getitem__(self, stop):
+        stop %= self.count
+        if stop not in self.kept:
+            self.kept[stop] = array("q", [midnight + 60 * at for midnight, times in self.days for at in times[stop]])
+        return self.kept[stop]
 
 
 class Table:
@@ -31,15 +47,15 @@ class Table:
                      for one in (moment - reach, moment + reach))
         key, kept = (day, last), self.kept
         if key not in kept:
-            found = [[] for _ in self.pattern.stops]
+            found = []
             while day <= last:
                 midnight = int(datetime(day.year, day.month, day.day, tzinfo=TBILISI).timestamp())
-                for stop, times in zip(found, self.pattern.on(day) or ()):
-                    stop += [midnight + 60 * at for at in times]
+                if times := self.pattern.on(day):
+                    found.append((midnight, times))
                 day += timedelta(days=1)
             if len(kept) > 6:  # days that were asked about once
                 kept = self.kept = {}
-            kept[key] = found
+            kept[key] = Around(found, len(self.pattern.stops))
         return kept[key]
 
     def runs(self, moment):
@@ -57,11 +73,12 @@ def sound(pattern):
         for _, times in pattern.times)
 
 
-def joined(transit, guide):
-    """transit.Transit with the lines of a buses.Guide. A line whose timetable can't be used stays OpenStreetMap's."""
+def joined(transit, guide, city=RUSTAVI):
+    """transit.Transit with the lines of a buses.Guide, that city's. A line whose timetable can't be used stays OpenStreetMap's."""
     ours = [line for line in guide.lines.values() if line.patterns and all(sound(one) for one in line.patterns)]
     numbers = {line.number for line in ours}
-    kept = [line for line in transit.lines if not (line.sort.startswith("rustavi") and line.ref in numbers)]
+    kept = [line for line in transit.lines if not (
+        line.kind == "bus" and line.ref in numbers and line.sort.startswith("rustavi") == (city is RUSTAVI))]
     # The stops only those lines had go with them: the city has the same ones, in better places.
     served, before = ({stop for line in lines for stop, *_ in line.calls} for lines in (kept, transit.lines))
     stops, moved = [], {}
@@ -82,7 +99,7 @@ def joined(transit, guide):
             towards = line.name if pattern.round else guide.stops[pattern.stops[-1]]["name"]
             last, id = len(pattern.stops) - 1, f"{line.id} {pattern.id}"
             shapes[id] = unpack(pattern.line)
-            sort = "rustavi to tbilisi" if "Tbilisi" in towns else "rustavi"
+            sort = "city" if city is not RUSTAVI else "rustavi to tbilisi" if "Tbilisi" in towns else "rustavi"
             lines.append(Line(id, "bus", line.number, "", towards, sort, None, "",
                               [(number[stop], metres, i < last, i > 0) for i, (stop, metres)
                                in enumerate(zip(pattern.stops, guide.track(line, pattern).stops))],

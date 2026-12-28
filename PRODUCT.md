@@ -26,7 +26,7 @@ A stop can be a kind of place, not only an address. It picks which one, in what 
 
 ## Capabilities and Constraints
 
-Works: places, streets and house numbers found in either alphabet; trips with up to 5 stops, each a place or a kind of place; any order or a fixed one; a limit on extra minutes; time spent at a stop; leave now, leave at, arrive by; car, transit, and park and ride side by side; a sentence read into a trip; places closed when they'd be passed left out; other roads for a drive; the best time to leave; warnings about a saved trip; recorded drives and road speeds by hour; saved places and trips kept on the server; Rustavi's buses, with the next ones at a stop, the city's timetable and where each bus is now.
+Works: places, streets and house numbers found in either alphabet; trips with up to 5 stops, each a place or a kind of place; any order or a fixed one; a limit on extra minutes; time spent at a stop; leave now, leave at, arrive by; car, transit, and park and ride side by side; a sentence read into a trip; places closed when they'd be passed left out; other roads for a drive; the best time to leave; warnings about a saved trip; recorded drives and road speeds by hour; saved places and trips kept on the server; the buses of Rustavi and Tbilisi, with the next ones at a stop, the city's timetable and where each bus is now.
 
 Chosen for the redesign, and built (2026-12-28): one search box in a card on the left (on a phone, a bar with a pull-up sheet), as Google Maps has it.
 - On the map: place cards, satellite, light, dark and automatic, live traffic colours, metro and bus lines with stops, saved places and recents, "how far can I get".
@@ -43,8 +43,9 @@ Limits:
 - Mapbox knows two roads at most here, and names a stretch by its first metres. More roads, and the street of every piece, come from our own map engine.
 - Mapbox's Raster Tiles API answers 429 for this account. Satellite works through its Static Tiles API (512 px tiles of `satellite-v9`), free up to 200,000 tiles a month.
 - Places are OpenStreetMap's: no photos, reviews or ratings, and about a quarter of shops have opening hours. Google's can't be shown on another company's map.
-- In trips, Tbilisi's bus times are estimates, as there's no timetable to go by. The metro's waits go by how often its timetable has trains at that hour. Nothing says where trains really are: the ones on the map are drawn by the timetable, hollow, and those going back are a guess, as it has each line one way only. Rustavi's buses go by the city's (since 2026-12-28), which doesn't allow for traffic: a bus can come some minutes early or late.
-- Rustavi's bus data comes from the city's bus server, which nobody has described or promised. Its key and shape may change without notice. It has no data for lines 10 and 10ა.
+- The metro's waits go by how often its timetable has trains at that hour. Nothing says where trains really are: the ones on the map are drawn by the timetable, hollow. Buses go by their city's timetable, which doesn't allow for traffic: a bus can come some minutes early or late.
+- Tbilisi's buses are on the map a line at a time: its server is asked about each line by itself, and there are 280.
+- Bus data comes from the two cities' bus servers, which nobody has described or promised. Their keys and shape may change without notice. Rustavi's has no data for lines 10 and 10ა.
 - How late a bus is isn't shown: the server's own scheduled minutes were off by an hour or more for some buses.
 - A bus on the map is about 10 seconds behind (30 with all of them on), and never ahead of what's known. The server gives no time with a place, so a stuck GPS looks like a parked bus: the page only says how long it hasn't moved.
 

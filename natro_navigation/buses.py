@@ -1,4 +1,4 @@
-"""Rustavi's buses: their lines, stops and timetables, the next ones at a stop, and where each bus is now.
+"""A city's buses, Rustavi's or Tbilisi's: their lines, stops and timetables, the next ones at a stop, and where each bus is now.
 
 The lines and timetables are fetched once a night and kept on this disk, so they work when the city's server doesn't.
 What's live is fetched while someone looks at it, once for everyone who does (bus_api.py), and all day long where the
@@ -10,19 +10,21 @@ import json
 import os
 import re
 import time
+from array import array
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from functools import cached_property
 from pathlib import Path
 
+from natro_navigation import bus_api
 from natro_navigation.bus_api import Api, Broken, Shared, rest
 from natro_navigation.days import TBILISI
 from natro_navigation.errors import TrafficError, Unavailable
 from natro_navigation.places import plain
 from natro_navigation.track import JITTER, Track, flat, unpack
 
-DEFAULT_PATH = Path(__file__).parent.parent / "data" / "buses.json"
+DATA = Path(__file__).parent.parent / "data"
 DAY_ENDS = 4  # o'clock; the guide is fetched anew then too, when no bus runs
 WORTH_SAYING = timedelta(days=2)  # a copy older than this is told of
 BROKEN_AGAIN = 6 * 3600  # seconds until lines the server had no answer for are tried again
@@ -31,14 +33,33 @@ AT_ONCE = 3  # lines fetched for one question about all of them: the page soon a
 GONE = 5 * 60  # seconds without news after which a bus isn't shown any more
 GAP = 90  # seconds without looking after which what a bus did before says nothing
 MOVED = 30  # metres: less is only the GPS
+SAVED_EVERY = 20  # lines: a fetch that's cut short goes on from there
 SOON = 90  # seconds a stop's live times are good for
 GEORGIAN = re.compile("[ა-ჿ]")
 SAID = {"bus", "buses", "line", "route", "no", "ავტობუსი", "ავტობუსები", "ხაზი", "მარშრუტი"}  # with a number, or for one
 
 
 @dataclass(frozen=True)
+class City:
+    """prefix: before each id of its lines and stops, as the cities number theirs alike. nights: in how many of them
+    every line is fetched anew. Timetables reach 7 days ahead."""
+    name: str
+    url: str
+    key: str
+    file: str
+    prefix: str = ""
+    nights: int = 1
+
+
+RUSTAVI = City("Rustavi", bus_api.RUSTAVI, "RUSTAVI_BUS_KEY", "buses.json")
+# Its 280 lines take some 1,500 questions, or half an hour.
+TBILISI_CITY = City("Tbilisi", bus_api.TBILISI, "TBILISI_BUS_KEY", "buses-tbilisi.json", "t", 5)
+
+
+@dataclass(frozen=True)
 class Pattern:
-    """One direction of a line. stops: their ids in order. times: [(dates, [minutes at each stop])]."""
+    """One direction of a line. stops: their ids in order. times: [(dates, [minutes at each stop])], in arrays:
+    there are millions of them."""
     id: str
     line: str
     stops: tuple
@@ -74,6 +95,11 @@ class Line:
     patterns: tuple = ()
     at: float | None = None
     broken: bool = False
+
+    @property
+    def waiting(self):
+        """Its turn hasn't come yet in the first fetch, which takes half an hour in Tbilisi."""
+        return not self.at and not self.broken
 
 
 class Guide:
@@ -119,21 +145,22 @@ class Guide:
     def told(self):
         return {"tried": self.tried, "stops": self.stops, "lines": [
             {**{name: getattr(line, name) for name in ("id", "number", "name", "name_ka", "at", "broken")},
-             "patterns": [{"id": one.id, "line": one.line, "stops": one.stops, "times": one.times}
+             "patterns": [{"id": one.id, "line": one.line, "stops": one.stops, "times": [
+                              (dates, [",".join(map(str, stop)) for stop in table]) for dates, table in one.times]}
                           for one in line.patterns]} for line in self.lines.values()]}
 
     @classmethod
     def read(cls, told):
         return cls(told["stops"], [Line(**{**line, "patterns": tuple(
-            Pattern(one["id"], one["line"], tuple(one["stops"]), tuple((tuple(dates), minutes)
-                                                                       for dates, minutes in one["times"]))
+            Pattern(one["id"], one["line"], tuple(one["stops"]), tuple(
+                (tuple(dates), [packed(stop) for stop in table]) for dates, table in one["times"]))
             for one in line["patterns"])}) for line in told["lines"]], told["tried"])
 
 
 class Buses:
-    def __init__(self, api, path=None, clock=time.monotonic, now=lambda: datetime.now(TBILISI)):
-        self.api, self.clock, self.now = api, clock, now
-        self.path = Path(path or os.environ.get("NATRO_NAVIGATION_BUSES") or DEFAULT_PATH)
+    def __init__(self, api, path=None, clock=time.monotonic, now=lambda: datetime.now(TBILISI), city=RUSTAVI):
+        self.api, self.clock, self.now, self.city = api, clock, now, city
+        self.path = Path(path or (city is RUSTAVI and os.environ.get("NATRO_NAVIGATION_BUSES")) or DATA / city.file)
         self.shared, self.seen = Shared(clock), {}
         self.history = None  # a bus_history.BusHistory, which is told of every look
         self.changed = None  # see follow()
@@ -145,10 +172,16 @@ class Buses:
                 print("The kept bus timetables can't be read: they're fetched anew.", flush=True)
 
     @classmethod
-    def from_env(cls):
-        """None without a key: the page then has no buses in it."""
-        api = Api.from_env()
-        return cls(api) if api else None
+    def from_env(cls, city=RUSTAVI):
+        """None without a key: the page then has none of its buses."""
+        api = Api.from_env(city.key, city.url)
+        return cls(api, city=city) if api else None
+
+    def _ours(self, id):
+        return self.city.prefix + id
+
+    def _theirs(self, id):
+        return id.removeprefix(self.city.prefix)
 
     # --- once a night
 
@@ -197,7 +230,7 @@ class Buses:
         """Everything, one after another. A line that can't be fetched keeps what's known of it."""
         night, old = self._night(), self.guide
         stops = self._stops()
-        said = [{one["id"]: one for one in self.api.get("/v3/routes", hurry=False, modes="BUS", locale=locale)}
+        said = [{self._ours(one["id"]): one for one in self.api.get("/v3/routes", hurry=False, modes="BUS", locale=locale)}
                 for locale in ("en", "ka")]
         if not stops or not said[0]:
             raise Broken("The city's bus server gave no lines.")
@@ -209,9 +242,8 @@ class Buses:
         # A stop that's gone from the list may still be on a line that can't be fetched.
         kept = {**old.stops, **stops}
         self.guide = Guide(kept, lines.values(), old.tried)
-        for id, line in lines.items():
-            if line.at and line.at >= night and not line.broken:
-                continue
+        for number, id in enumerate(self._wanted(lines.values(), night), 1):
+            line = lines[id]
             try:
                 patterns, more = self._patterns(id, pause)
                 kept = {**more, **kept}
@@ -222,11 +254,22 @@ class Buses:
                 self._write()
                 raise
             self.guide = Guide(kept, lines.values(), old.tried)  # each is there to use as soon as it's in
+            if number % SAVED_EVERY == 0:
+                self._write()
         self.guide.tried = self.now().timestamp()
         self._write()
 
+    def _wanted(self, lines, night):
+        """The lines to fetch now: the ones that never were or failed, and this night's share of the rest."""
+        lines = list(lines)
+        missing = {line.id for line in lines if not line.at or line.broken}
+        old = sorted((line for line in lines if line.id not in missing and line.at < night), key=lambda line: line.at)
+        share = -(-len(lines) // self.city.nights) - sum(line.id not in missing and line.at >= night for line in lines)
+        missing |= {line.id for line in old[:max(share, 0)]}
+        return [line.id for line in lines if line.id in missing]
+
     def _stops(self):
-        english, georgian = ({one["id"]: one for one in self.api.get("/v2/stops", hurry=False, locale=locale)}
+        english, georgian = ({self._ours(one["id"]): one for one in self.api.get("/v2/stops", hurry=False, locale=locale)}
                              for locale in ("en", "ka"))
         found = {}
         for id, one in english.items():
@@ -236,7 +279,7 @@ class Buses:
 
     def _patterns(self, id, pause):
         """(its directions, the stops on them)"""
-        found, stops = [], {}
+        found, stops, id = [], {}, self._theirs(id)
         ids = [one["patternSuffix"] for one in self.api.get(f"/v3/routes/{id}", hurry=False, locale="en")["patterns"]]
         pause(1)
         shapes = self.api.get(f"/v3/routes/{id}/polylines", hurry=False, patternSuffixes=",".join(ids))
@@ -244,15 +287,15 @@ class Buses:
             pause(1)
             calls = self.api.get(f"/v3/routes/{id}/stops", hurry=False, patternSuffix=one, locale="en")
             for call in calls:
-                stops[call["id"]] = {"name": call["name"], "ka": "", "lat": call["lat"], "lng": call["lon"]}
+                stops[self._ours(call["id"])] = {"name": call["name"], "ka": "", "lat": call["lat"], "lng": call["lon"]}
             pause(1)
             table = self.api.get(f"/v3/routes/{id}/schedule", hurry=False, patternSuffix=one, locale="en")
-            order = tuple(call["id"] for call in calls)
+            order = [call["id"] for call in calls]
             if len(order) < 2 or not shapes.get(one, {}).get("encodedValue"):
                 raise Broken("The city's bus server gave a line with nothing on it.")
-            times = tuple((tuple(block["serviceDates"]), [minutes(call["arrivalTimes"]) for call in block["stops"]])
-                          for block in table if [call["id"] for call in block["stops"]] == list(order))
-            found.append(Pattern(one, shapes[one]["encodedValue"], order, times))
+            times = tuple((tuple(block["serviceDates"]), [packed(minutes(call["arrivalTimes"])) for call in block["stops"]])
+                          for block in table if [call["id"] for call in block["stops"]] == order)
+            found.append(Pattern(one, shapes[one]["encodedValue"], tuple(self._ours(stop) for stop in order), times))
         if not found:
             raise Broken("The city's bus server gave a line that goes nowhere.")
         return tuple(sorted(found, key=lambda one: one.id, reverse=True)), stops  # 1:01 first: from Rustavi
@@ -308,7 +351,7 @@ class Buses:
     def overview(self):
         """Every line and stop, as the map and the list of lines need them."""
         guide, (day, _) = self._ready(), self.today()
-        lines = [{"id": line.id, "number": line.number, "name": line.name, "ka": line.name_ka, "patterns": [
+        lines = [{"id": line.id, "number": line.number, "name": line.name, "ka": line.name_ka, "waiting": line.waiting, "patterns": [
             {"id": one.id, "line": one.line, **self._to(line, one), **self._hours(one, day)} for one in line.patterns]}
             for line in sorted(guide.lines.values(), key=lambda line: order(line.number))]
         stops = [{**self._stop(id), "lines": guide.numbers_at(id)} for id in guide.stops if guide.at.get(id)]
@@ -326,10 +369,10 @@ class Buses:
             directions.append({"id": one.id, "line": one.line, **self._to(line, one), **self._hours(one, day),
                                "stops": [{**self._stop(stop), "at": round(track.at(metres), 3)}
                                          for stop, metres in zip(one.stops, track.stops)],
-                               "times": times or [[] for _ in one.stops], "table": bool(one.times),
+                               "times": [list(stop) for stop in times] if times else [[] for _ in one.stops], "table": bool(one.times),
                                "tomorrow": [next(iter(self._times(one, day + timedelta(days=1), number)), None)
                                             for number in range(len(one.stops))]})
-        return {"id": id, "number": line.number, "name": line.name, "ka": line.name_ka, "directions": directions,
+        return {"id": id, "number": line.number, "name": line.name, "ka": line.name_ka, "waiting": line.waiting, "directions": directions,
                 "day": day.isoformat(), "minute": int(minute), "old": self._old(line.at), "version": self.guide.version}
 
     def find(self, text, most=3):
@@ -365,7 +408,7 @@ class Buses:
         if id not in guide.stops:
             raise TrafficError("That stop isn't on the city's list any more.")
         kept = self.shared.get(("stop", id), STOP_EVERY, lambda: self.api.get(
-            f"/v2/stops/{id}/arrival-times", locale="en", ignoreScheduledArrivalTimes="false"))
+            f"/v2/stops/{self._theirs(id)}/arrival-times", locale="en", ignoreScheduledArrivalTimes="false"))
         age = self.shared.age(kept)
         live = age is not None and age < SOON
         day, minute = self.today()
@@ -461,7 +504,7 @@ class Buses:
 
     def _fetch_positions(self, id, hurry):
         line = self.guide.lines[id]
-        said = self.api.get(f"/v3/routes/{id}/positions", hurry,
+        said = self.api.get(f"/v3/routes/{self._theirs(id)}/positions", hurry,
                             patternSuffixes=",".join(sorted(one.id for one in line.patterns)))
         now, before, found = self.clock(), self.seen.get(id, {}), {}
         told, passed = [], []
@@ -472,7 +515,8 @@ class Buses:
                 was = before.get(key)
                 if was and now - was["seen"] > GAP:
                     was = None
-                spot = track.find(bus["lon"], bus["lat"], bus.get("heading"), bus.get("nextStopId"),
+                next_stop = bus.get("nextStopId") and self._ours(bus["nextStopId"])
+                spot = track.find(bus["lon"], bus["lat"], bus.get("heading"), next_stop,
                                   was and was["metres"], now - was["seen"] if was else 0)
                 metres = spot.metres if spot else None
                 if spot and was and was["metres"] is not None and -JITTER <= track.ahead(was["metres"], metres) < 0:
@@ -483,7 +527,7 @@ class Buses:
                 passed.append((pattern, track, bus["vehicleId"], metres))
                 told.append({"id": bus["vehicleId"], "pattern": pattern.id, "lat": bus["lat"], "lng": bus["lon"],
                              "at": None if metres is None else round(track.at(metres), 4), "heading": bus.get("heading"),
-                             "next": None if metres is None else track.next(metres, bus.get("nextStopId")),
+                             "next": None if metres is None else track.next(metres, next_stop),
                              "still": round(now - found[key]["since"])})
         self.seen[id] = found
         if self.history:
@@ -511,6 +555,11 @@ def minutes(times):
         if colon:
             found.append(int(hour) * 60 + int(minute))
     return sorted(found)
+
+
+def packed(stop):
+    """The minutes at a stop as they're kept: "395,410", or a list in copies from before 2026-12-29."""
+    return array("H", map(int, stop.split(",")) if stop and isinstance(stop, str) else stop or ())
 
 
 def order(number):

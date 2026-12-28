@@ -158,7 +158,7 @@ class BusHistory:
             for pattern in line.patterns:
                 times, name = pattern.on(day), None
                 if times:
-                    text = json.dumps(times, separators=(",", ":"))
+                    text = json.dumps([list(stop) for stop in times], separators=(",", ":"))
                     name = hashlib.sha1(text.encode()).hexdigest()[:16]
                     self.db.execute("INSERT OR IGNORE INTO timetables VALUES (?, ?)", (name, text))
                 self.db.execute("INSERT OR IGNORE INTO days VALUES (?, ?, ?)",

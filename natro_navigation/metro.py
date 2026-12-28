@@ -1,10 +1,12 @@
 """The metro's timetable: how often trains go at any hour, and where they'd be by it.
 
-It's in the GTFS file Transitous uses for Tbilisi, which volunteers make from what Tbilisi Transport Company shows. It's
-not live: nothing public says where the trains really are. And it has each line one way only (its "return" trips are
-copies of the same ones), so the other way is taken to leave its own end at the same minutes: `guessed`.
+It comes from the server of Tbilisi's buses (bus_api.py). It's not live: that has no word of where the trains really are.
 
-Without the file, or with one that's too old, the metro goes by timetable.json, as it did before.
+Without that server's key it's in the GTFS file Transitous uses for Tbilisi, made by volunteers. That has each line one
+way only (its "return" trips are copies of the same ones), so the other way is then taken to leave its own end at the
+same minutes: `guessed`.
+
+Without either, or with a copy that's too old, the metro goes by timetable.json, as it did before.
 """
 import csv
 import io
@@ -14,13 +16,14 @@ import time
 import zipfile
 from bisect import bisect_left
 from collections import defaultdict
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from itertools import pairwise
 from pathlib import Path
 
 import httpx
 
 from natro_navigation import days
+from natro_navigation.buses import minutes
 from natro_navigation.errors import Unavailable
 from natro_navigation.transit import ACROSS, METRES, lighter
 
@@ -62,6 +65,32 @@ def read(data):
                 leaves[day].add(first)
     lines = [{"ref": ref, "start": list(places[stops[0]]), "ride": [round(sum(one) / len(one), 2) for one in zip(*rides)],
               "days": [sorted(one) for one in leaves]} for (ref, stops), (leaves, rides) in found.items()]
+    if not lines or not all(sound(one) for one in lines):
+        raise Unavailable("The metro's timetable has something missing.")
+    return lines
+
+
+def ask(api):
+    """The same from the server of Tbilisi's buses, each way with its own times."""
+    lines = []
+    try:
+        for route in api.get("/v3/routes", hurry=False, modes="SUBWAY", locale="en"):
+            path = f"/v3/routes/{route['id']}"
+            for pattern in api.get(path, hurry=False, locale="en")["patterns"]:
+                way = {"hurry": False, "patternSuffix": pattern["patternSuffix"], "locale": "en"}
+                first = api.get(f"{path}/stops", **way)[0]
+                leaves, rides = [set() for _ in range(7)], []
+                for block in api.get(f"{path}/schedule", **way):
+                    times = [minutes(stop["arrivalTimes"]) for stop in block["stops"]]
+                    if len({len(stop) for stop in times}) == 1:
+                        rides += [[at - train[0] for at in train] for train in zip(*times)]
+                    for day in block["serviceDates"]:
+                        leaves[date.fromisoformat(day).weekday()].update(times[0])
+                lines.append({"ref": route["shortName"], "start": [first["lat"], first["lon"]],
+                              "ride": [round(sum(one) / len(one), 2) for one in zip(*rides)],
+                              "days": [sorted(one) for one in leaves]})
+    except (KeyError, IndexError, TypeError, ValueError) as e:
+        raise Unavailable(f"The metro's timetable is in another shape than before ({type(e).__name__}).") from None
     if not lines or not all(sound(one) for one in lines):
         raise Unavailable("The metro's timetable has something missing.")
     return lines
@@ -148,12 +177,14 @@ def _away(a, b):
 
 
 class Metro:
-    def __init__(self, path=None, fetch=None, clock=time.time):
+    def __init__(self, path=None, fetch=None, clock=time.time, api=None):
+        """api: bus_api.Api, Tbilisi's."""
         self.path, self.fetch, self.clock = Path(path or DEFAULT_PATH), fetch or download, clock
-        self.at, self.lines = 0, []
+        self.api, self.at, self.lines, self.own = api, 0, [], False  # own: from the city, not the volunteers
         try:
             kept = json.loads(self.path.read_text(encoding="utf-8"))
             self.at, self.lines = kept["at"], kept["lines"]
+            self.own = kept.get("own", False)
         except (OSError, ValueError, KeyError, TypeError):
             pass  # it's fetched, then
 
@@ -171,9 +202,12 @@ class Metro:
         """In a thread of its own, until stop (an Event) is set."""
         after = 0
         while not stop.is_set():
-            if self.clock() - self.at >= AGAIN and self.clock() >= after:
+            due = self.clock() - self.at >= AGAIN or self.api and not self.own
+            if due and self.clock() >= after:
                 try:
                     self.refresh()
+                    if self.api and not self.own:
+                        after = self.clock() + AFTER_FAILING
                 except Exception as e:  # what's there goes on
                     after = self.clock() + AFTER_FAILING
                     print(f"The metro's timetable wasn't fetched: {e if isinstance(e, Unavailable) else type(e).__name__}",
@@ -181,11 +215,18 @@ class Metro:
             stop.wait(60)
 
     def refresh(self):
-        lines = read(self.fetch())
-        self.at, self.lines = self.clock(), lines
+        lines, own = None, False
+        if self.api:
+            try:
+                lines, own = ask(self.api), True
+            except Unavailable as e:
+                print(f"The metro's timetable wasn't fetched from the city: {e}", flush=True)
+                if self.own and self.fresh():
+                    return  # better than the volunteers'. run() tries again
+        self.at, self.lines, self.own = self.clock(), lines or read(self.fetch()), own
         self.path.parent.mkdir(parents=True, exist_ok=True)
         part = self.path.with_suffix(".part")
-        part.write_text(json.dumps({"at": self.at, "lines": lines}), encoding="utf-8")
+        part.write_text(json.dumps({"at": self.at, "lines": self.lines, "own": own}), encoding="utf-8")
         part.replace(self.path)
 
     # --- for the page

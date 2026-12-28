@@ -1,7 +1,6 @@
-"""Asking Rustavi's bus server, gently.
+"""Asking a city's bus server, gently: Rustavi's or Tbilisi's, which are the same program (by AzRy) at two addresses.
 
-It's the one behind the city's own bus website, run by AzRy. There's no description of it and no word on how much one
-may ask, so requests go one at a time, never more than one a second, and further apart each time it fails.
+There's no description of it and no word on how much one may ask, so requests go one at a time, never more than one a second, and further apart each time it fails.
 """
 import logging
 import os
@@ -19,7 +18,8 @@ from natro_navigation.errors import Unavailable
 # httpx logs each address it asks for: a line every few seconds here, for nothing.
 logging.getLogger("httpx").setLevel(logging.WARNING)
 
-URL = "https://rustavi-bus.azrycloud.com/pis-gateway/api"
+RUSTAVI = "https://rustavi-bus.azrycloud.com/pis-gateway/api"
+TBILISI = "https://transit.ttc.com.ge/pis-gateway/api"
 APART = 1.0  # seconds between the starts of two requests, whoever asks
 FIRST_REST, LONGEST_REST = 10, 15 * 60  # seconds without asking after a failure: twice as long after each more
 
@@ -33,16 +33,16 @@ def rest(fails):
 
 
 class Api:
-    def __init__(self, key, client=None, clock=time.monotonic, sleep=time.sleep):
-        self.key, self.clock, self.sleep = key, clock, sleep
+    def __init__(self, key, client=None, clock=time.monotonic, sleep=time.sleep, url=RUSTAVI):
+        self.url, self.key, self.clock, self.sleep = url, key, clock, sleep
         self.client = client or httpx.Client(timeout=8)
         self.turns, self.busy, self.hurried = threading.Condition(), False, 0  # hurried: how many of those wait
         self.last, self.fails, self.quiet_until = -APART, 0, 0.0
 
     @classmethod
-    def from_env(cls):
-        key = os.environ.get("RUSTAVI_BUS_KEY")
-        return cls(key) if key else None
+    def from_env(cls, name="RUSTAVI_BUS_KEY", url=RUSTAVI):
+        key = os.environ.get(name)
+        return cls(key, url=url) if key else None
 
     def get(self, path, hurry=True, **params):
         """hurry: someone waits for it, so it goes before those nobody does."""
@@ -54,7 +54,7 @@ class Api:
                 self.sleep(self.last + APART - now)
             self.last = self.clock()
             try:
-                answer = self.client.get(URL + path, params=params, headers={"X-api-key": self.key})
+                answer = self.client.get(self.url + path, params=params, headers={"X-api-key": self.key})
             except httpx.HTTPError:
                 self._quiet()
                 raise Unavailable("The city's bus server isn't answering.") from None

@@ -360,9 +360,9 @@ def test_after_midnight(kept):
     guide = json.loads(kept.read_text(encoding="utf-8"))
     back = next(one for line in guide["lines"] if line["id"] == TWENTY for one in line["patterns"] if one["id"] == "0:01")
     for _, times in back["times"]:
-        times[3] = [one + 60 for one in times[3]]
+        times[3] = ",".join(str(int(one) + 60) for one in times[3].split(","))
     kept.write_text(json.dumps(guide), encoding="utf-8")
-    late = back["times"][0][1][3][-1]
+    late = int(back["times"][0][1][3].split(",")[-1])
     assert late > 24 * 60
     town = City(datetime(2026, 12, 29, 0, 5, tzinfo=TBILISI))
     town.wrong["arrival"] = httpx.Response(500)

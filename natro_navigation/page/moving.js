@@ -1,5 +1,5 @@
-/* Rustavi's buses on the map, as they go. The server says where along its line each one is, every 10 seconds for the
-   line that's open and every 30 for all of them. In between a bus glides along the line from where it was to where it
+/* The buses on the map, as they go. The server says where along its line each one is, every 10 seconds for the
+   line that's open and every 30 for all of Rustavi's. In between a bus glides along the line from where it was to where it
    is by the newest word. So it's always a little behind, and never at a place it hasn't been. */
 import { $, call, h, metresBetween, tell } from "./core.js";
 import { looks, map, room } from "./map.js";
@@ -14,6 +14,11 @@ let known = null, asked = null, near = null;
 export function guide(again = false) {
   if (again || !asked) asked = call("/api/buses").then(got => { known = got; near = null; tracks.clear(); return got; }, e => { asked = null; throw e; });
   return asked;
+}
+/* Tbilisi's lines come without their shapes, as there are too many: each is learnt when it's opened. */
+const shapes = new Map();
+export function learnt({ id, directions }) {
+  for (const one of directions) { shapes.set(`${id} ${one.id}`, one.line); tracks.delete(`${id} ${one.id}`); }
 }
 export const lineOf = id => known?.lines.find(one => one.id === id);
 export const patternOf = (id, pattern) => lineOf(id)?.patterns.find(one => one.id === pattern);
@@ -42,10 +47,10 @@ export function unpack(text) {
   return spots;
 }
 function trackOf(line, pattern) {
-  const key = `${line} ${pattern}`, told = patternOf(line, pattern);
-  if (!told) return null;
+  const key = `${line} ${pattern}`, shape = patternOf(line, pattern)?.line || shapes.get(key);
+  if (!shape) return null;
   if (!tracks.has(key)) {
-    const points = unpack(told.line), metres = [0];
+    const points = unpack(shape), metres = [0];
     for (let i = 1; i < points.length; i++) metres.push(metres[i - 1] + metresBetween(points[i - 1], points[i]));
     tracks.set(key, { points, metres, long: metres.at(-1), closed: metresBetween(points[0], points.at(-1)) < CLOSED });
   }

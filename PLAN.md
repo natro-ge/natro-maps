@@ -7,8 +7,8 @@
 Still open:
 - **How good Mapbox is here.** It has live traffic and sees the morning peak (checked late on 2026-12-25 and in the peak on Monday 2026-12-28). Not yet compared with Google Maps or your own drives.
 - **On a real phone:** recording a drive from the page and from OwnTracks has been tried only with made-up GPS.
-- **Tbilisi's bus times in trips are estimates.** The real intervals of the lines you use go into `natro_navigation/timetable.json`.
-- **The metro** goes by its timetable (`metro.py`), and its trains are on the map by it, not live. Its file has each line one way only, and no licence: ask Tbilisi Transport Company about both, and about live arrivals.
+- **Tbilisi's buses** work like Rustavi's (`cities.py`), from Tbilisi Transport Company's server, with its key. How much one may ask it isn't written anywhere: ask them.
+- **The metro** goes by its timetable (`metro.py`), and its trains are on the map by it, not live. Its times come from the server of Tbilisi's buses, both ways. Ask Tbilisi Transport Company whether live arrivals exist.
 - **Rustavi's buses.** The guide and the live buses are built and on the VPS (2026-12-28). Since the same day the VPS also collects when each bus passes each stop (`bus_history.py`). Trips go by the real timetable too (`bus_times.py`). Next: what can be built on 3 or 4 weeks of that history (last-bus warnings, usual delays, slow streets). There's no written word on how much one may ask the city's server, and its key is the public website's: ask the city for both.
 - **Natro's history.** She keeps her replies, so a spoken "45 minutes" from Mapbox is kept there. The tool's own result isn't logged, and heads-ups have no times in them. Decide before friends use it.
 - **City-wide jams from buses** stay off until Tbilisi Transport Company agrees. Nobody has asked them yet.
@@ -99,7 +99,8 @@ Turn-by-turn driving is handed to Google Maps by link, as Natro does now. Mapbox
 | `natro_navigation/timetable.json`, `days.py` | How often lines run; working days, holidays and hours |
 | `natro_navigation/buses.py`, `bus_api.py`, `track.py` | Rustavi's buses: the guide kept on disk and what's live; asking the city's server gently; where a bus is along its line |
 | `natro_navigation/bus_ask.py` | The next buses and where they are, as Natro asks for them |
-| `natro_navigation/bus_times.py` | Rustavi's lines and departures put into the trip network, in the place of OSM's |
+| `natro_navigation/cities.py` | Rustavi's and Tbilisi's buses as one, for the page and Natro |
+| `natro_navigation/bus_times.py` | The cities' bus lines and departures put into the trip network, in the place of OSM's |
 | `natro_navigation/metro.py` | The metro's timetable, fetched weekly: how often trains go at each hour, and where they'd be by it |
 | `natro_navigation/bus_history.py` | When each bus passed each stop, kept with the day's timetable and the times nobody looked |
 | `natro_navigation/planner.py` | Car, metro and bus, and park and ride, compared |

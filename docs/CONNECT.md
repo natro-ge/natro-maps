@@ -49,21 +49,22 @@ The answer:
 | `ways[]` | The other modes, quickest first |
 | `.kind` | `transit`, `park_ride` or `walk` |
 | `.minutes` | Door to door, stays included. `.drive_minutes` and `.walk_minutes` are parts of it |
-| `.estimated` | `true`: some of it goes by how often lines run, as only Rustavi's buses have a timetable |
+| `.estimated` | `true`: some of it goes by how often lines run, as the metro does, and buses without a timetable |
 | `.traffic` | For `park_ride`, as above; otherwise null |
-| `.legs[]` | `kind` (`walk`, `wait`, `metro`, `bus`, `drive`, `park`, `stop`), `minutes`, `from`, `to`, `lines` (any of them will do), `towards`, `stops` (how many), `leave_at` (when that very bus leaves, by Rustavi's timetable; otherwise null) |
+| `.legs[]` | `kind` (`walk`, `wait`, `metro`, `bus`, `drive`, `park`, `stop`), `minutes`, `from`, `to`, `lines` (any of them will do), `towards`, `stops` (how many), `leave_at` (when that very bus leaves, by its timetable; otherwise null) |
 | `.leave_at`, `.arrive_at`, `.stops[]`, `.map` | As for `options` |
 
 ## POST /buses
 
-Rustavi's city buses: the next ones by a place or at a stop, and where a line's buses are now. Give `near`, `line` or both.
+The city buses of Rustavi and Tbilisi: the next ones by a place or at a stop, and where a line's buses are now. Give `near`, `line` or both.
 
 - `near`: a stop by its name, or a place as in `/route`. By a place, the nearest stop of each line and direction is told of, up to 4 within 700 m; when none is that near, the nearest one.
-- `line`: a number (`"23"`). Tbilisi's own buses aren't known here.
+- `line`: a number (`"23"`). When both cities have it, the one that stops nearer to `near` is taken, or else Rustavi's; `"23 Tbilisi"` says which.
 
 | Field | |
 |---|---|
 | `near`, `line` | What the place and the line were taken for (or null) |
+| `city`, `also_in` | Whose the line is, `Rustavi` or `Tbilisi` (null without a line), and the other cities with that number |
 | `stops[]` | `name`, `lat`, `lng`, `metres` (as the crow flies; null for a stop asked by name), `lines` (all that stop there), `next[]`, `first_tomorrow` (when no more come today; otherwise null) |
 | `.next[]` | `line`, `to`, `town` (when it goes to the other town; otherwise empty), `minutes`, `at`, `live` (`true`: from where the bus is; `false`: by the timetable), `last` (none after it today). Only the asked line's, when there's one |
 | `more_stops` | How many more stops have that name |
@@ -96,4 +97,4 @@ An event: `id` (only ever goes up, over a restart too), `kind` (`traffic`), `com
 
 ## When it can't
 
-`{"error", "message", "choices"}`: the message is fit to tell the person, and `choices` is what would have been taken. 400: something in the question. 401: the token. 503: the map engine or Mapbox isn't answering, or Rustavi's buses are switched off.
+`{"error", "message", "choices"}`: the message is fit to tell the person, and `choices` is what would have been taken. 400: something in the question. 401: the token. 503: the map engine or Mapbox isn't answering, or the buses are switched off.

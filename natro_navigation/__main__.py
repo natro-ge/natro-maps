@@ -17,7 +17,8 @@ from natro_navigation import connect, web
 from natro_navigation.access import PORT as access_port, Access
 from natro_navigation.bus_history import BusHistory
 from natro_navigation.bus_times import joined
-from natro_navigation.buses import Buses
+from natro_navigation.buses import RUSTAVI, TBILISI_CITY, Buses
+from natro_navigation.cities import Cities
 from natro_navigation.cli import load_env
 from natro_navigation.engine import Valhalla
 from natro_navigation.errors import TrafficError
@@ -47,7 +48,8 @@ def main():
         sys.exit(str(e))
     if transit is None:
         print("No metro and bus network yet (scripts/build_transit.py): trips are by car only.")
-    metro = Metro() if transit else None
+    cities = [one for city in (RUSTAVI, TBILISI_CITY) if (one := Buses.from_env(city))]
+    metro = Metro(api=next((one.api for one in cities if one.city is TBILISI_CITY), None)) if transit else None
     if metro:
         metro.join(transit)
     # The page draws the roads. Natro and the commutes only need the times.
@@ -57,14 +59,23 @@ def main():
     public = os.environ.get("MAPBOX_TOKEN", "")
     parts = (drawing, reader_from_env(), public if public.startswith("pk.") else None, watch, history, owners())
     # One for both pages, so whatever's looked at is fetched once.
-    saved, buses = Saved(), Buses.from_env()
-    if passes := BusHistory.from_env(buses):
-        buses.history = passes
-    if buses and transit:
-        def with_times(guide):
-            """Trips go by Rustavi's own lines and timetable, as they are now."""
-            planner.transit = drawing.transit = joined(transit, guide)
-        buses.follow(with_times)
+    saved, buses = Saved(), Cities(*cities) if cities else None
+    rustavi = next((one for one in cities if one.city is RUSTAVI), None)
+    if passes := BusHistory.from_env(rustavi):
+        rustavi.history = passes
+    if transit:
+        turn = threading.Lock()
+
+        def with_times(_):
+            """Trips go by the cities' own lines and timetables, as they are now."""
+            with turn:
+                whole = transit
+                for one in cities:
+                    whole = joined(whole, one.guide, one.city)
+                planner.transit = drawing.transit = whole
+        for one in cities:
+            one.changed = with_times
+        with_times(None)
     apps = [(web.create(*parts, saved=saved, buses=buses, metro=metro), page)]
     if access:
         apps.append((web.create(*parts, access, os.environ.get("NATRO_NAVIGATION_OWNTRACKS"), saved,
@@ -74,7 +85,7 @@ def main():
     else:
         print("No NATRO_NAVIGATION_TOKEN in .env: Natro can't ask.")
     stop = threading.Event()
-    for work in ([watch] if planner.provider else []) + [history] + [one for one in (buses, passes, metro) if one]:
+    for work in ([watch] if planner.provider else []) + [history] + [one for one in (*cities, passes, metro) if one]:
         threading.Thread(target=work.run, args=(stop,), daemon=True).start()
     print(f"Natro Navigation is at http://127.0.0.1:{page}", flush=True)
     try:

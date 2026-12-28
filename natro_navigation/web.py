@@ -81,7 +81,7 @@ def create(planner, reader=None, map_token=None, watch=None, history=None, owner
     """planner: planner.Planner. watch: watch.Watch. history: history.History. owners: the owner's logins.
     access: access.Access, on the public address: nobody gets anything without its word. owntracks: the address for the
     OwnTracks app when it isn't the page's own, as the app can't sign in there. saved: saved.Saved. buses: buses.Buses,
-    Rustavi's. metro: metro.Metro."""
+    or cities.Cities. metro: metro.Metro."""
     places, streets = planner.places, roads.Streets(planner.places, planner.engine)
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     say_problems(app)
@@ -161,7 +161,7 @@ def create(planner, reader=None, map_token=None, watch=None, history=None, owner
         return told
 
     def with_city(numbers, lat, lng, metres):
-        """The buses near a point, with those of Rustavi that OpenStreetMap doesn't know."""
+        """The buses near a point, with those that OpenStreetMap doesn't know."""
         more = buses.near(lat, lng, metres) - set(numbers) if buses else ()
         return sorted([*numbers, *more], key=order) if more else numbers
 
@@ -339,8 +339,9 @@ def buses_of(app, buses, planner):
     @app.get("/api/buses/stop")
     def bus_stop(id: str):
         told = buses.stop(id)
-        # Tbilisi's own buses stop at some of them too. Nothing is known of their times.
-        told["others"] = planner.transit.others_at(told["lat"], told["lng"], 30) if planner.transit else []
+        # Other buses of Tbilisi may stop there, by OpenStreetMap. Nothing is known of their times.
+        others = planner.transit.others_at(told["lat"], told["lng"], 30) if planner.transit else []
+        told["others"] = [one for one in others if one not in told["lines"]]
         return told
 
     @app.get("/api/buses/live")

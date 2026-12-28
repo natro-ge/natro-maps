@@ -1,8 +1,8 @@
 """Trips by metro, bus and on foot, and by car to a metro station and on from there.
 
-There's no timetable for Tbilisi's buses to go by, only how often lines go (timetable.json), so their times are estimates:
-a wait is half the time between two. So is the metro's, with how often it goes at that hour by its timetable (metro.py). Rustavi's buses have a timetable (bus_times.py), and are waited for until
-they come.
+Buses go by their city's own timetable (bus_times.py), and are waited for until they come. A line without one goes by
+how often it runs (timetable.json), so its times are estimates: a wait is half the time between two. So is the metro's,
+with how often it goes at that hour by its timetable (metro.py).
 
 The searches are over (place, which stops are done). Places are bus stops, station entrances, platforms, a line at each
 of its stops (being on board), and the places that would do for the stops asked for. There are two:

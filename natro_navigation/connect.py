@@ -123,7 +123,7 @@ def told_as(query, found, now):
             "minutes": round(one.seconds / 60),
             "drive_minutes": round(one.spent("drive") / 60),
             "walk_minutes": round(one.spent("walk") / 60),
-            # Only Rustavi's buses have a timetable. The rest go by how often they run.
+            # The metro, and buses without a timetable, go by how often they run.
             "estimated": any(leg.ride and not leg.leaves for leg in one.legs),
             "traffic": None if one.kind != "park_ride" else "none" if not one.live
             else "predicted" if query.arrive_by else "live",

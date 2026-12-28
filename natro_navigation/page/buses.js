@@ -1,11 +1,11 @@
-/* Rustavi's buses: the list of them, a stop with its next ones, a line with its stops and timetable, and one bus to
+/* The buses of Rustavi and Tbilisi: the list of them, a stop with its next ones, a line with its stops and timetable, and one bus to
    follow. Times come as minutes from the midnight their day began at, and run past 24:00. */
-import { app, call, distance, doing, h, icon, metresBetween, open, panel, redraw, top, under } from "./core.js";
+import { app, call, distance, doing, h, icon, metresBetween, open, panel, redraw, store, top, under } from "./core.js";
 import { clear, css, feature, fit, flyTo, looks, map, onTap, pin, put, whereAmI } from "./map.js";
 import { head, inView, openPlace } from "./places.js";
 import { goTo } from "./trip.js";
 import { share } from "./extras.js";
-import { busBy, busesOf, choose, cityStops, follow, following, guide, lineNews, lineOf, patternOf, unpack, whenTapped } from "./moving.js";
+import { busBy, busesOf, choose, cityStops, follow, following, guide, learnt, lineNews, lineOf, patternOf, unpack, whenTapped } from "./moving.js";
 
 const time = minutes => `${String(Math.floor(minutes / 60) % 24).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 const ka = text => text && h("span", { lang: "ka" }, text);
@@ -23,9 +23,9 @@ const openStop = id => open("bus-stop", { id });
 
 /* What's searched for by number or by name */
 export async function busRows(text, signal) {
-  const low = text.toLowerCase(), rows = low.length > 2 && "buses".startsWith(low) ? [{ icon: "bus", label: "Buses", note: "Rustavi's lines and stops", does: () => open("buses", {}) }] : [];
+  const low = text.toLowerCase(), rows = low.length > 2 && "buses".startsWith(low) ? [{ icon: "bus", label: "Buses", note: "Lines and stops", does: () => open("buses", {}) }] : [];
   const found = await call(`/api/buses/find?q=${encodeURIComponent(text)}`, null, { signal }).catch(e => { if (e.name === "AbortError") throw e; return { lines: [], stops: [] }; });
-  return [...rows, ...found.lines.map(one => ({ icon: "bus", label: `Bus ${one.number}`, note: one.name, does: () => openLine(one.id) })),
+  return [...rows, ...found.lines.map(one => ({ icon: "bus", label: `Bus ${one.number}`, note: `${one.city}: ${one.name}`, does: () => openLine(one.id) })),
     ...found.stops.map(one => ({ icon: "bus", label: one.name, ka: one.ka, note: `Bus stop: ${one.lines.join(", ")}`, does: () => openStop(one.id) }))];
 }
 
@@ -49,12 +49,14 @@ panel("buses", {
   },
   gone: stops,
   draw(data) {
-    const { told, failed, close } = data;
-    return [head("Buses in Rustavi", "Live, with the city's timetable. The ones to Tbilisi too."), failed && wrong(failed), !told && !failed && bones(),
+    const { told, failed, close } = data, cities = [...new Set((told?.lines || []).map(one => one.city))].sort(), city = cities.includes(data.city) ? data.city : cities.includes(store.get("bus-city", "")) ? store.get("bus-city", "") : cities[0];
+    return [head("Buses", "Live, with the city's timetable."), failed && wrong(failed), !told && !failed && bones(),
       told && (close ? [h("div", { class: "title" }, h("h2", {}, "Stops near you")), close.map(one => row({ key: one.id, before: h("span", { class: "round" }, icon("bus", 19)), label: one.name, georgian: one.ka,
         note: `${distance(one.away)} away: ${one.lines.join(", ")}`, does: () => openStop(one.id) }))]
         : row({ key: "near", before: h("span", { class: "round" }, icon("locate", 19)), label: "Stops near me", does: () => nearby(data) })),
-      told && [h("div", { class: "title" }, h("h2", {}, "Lines")), told.lines.map(line)], told && oldWords(told.old)];
+      told && [h("div", { class: "title" }, h("h2", {}, cities.length > 1 ? "Lines" : `Lines in ${city}`)),
+        cities.length > 1 && h("div", { class: "words" }, h("div", { class: "segments wide", role: "group", "aria-label": "Whose lines" }, cities.map(one => h("button", { type: "button", "data-key": one, "aria-pressed": String(one === city), onclick: () => { data.city = one; store.set("bus-city", one); redraw("buses"); } }, one)))),
+        told.lines.filter(one => one.city === city).map(line)], told && oldWords(told.old)];
   },
 });
 async function nearby(data) {
@@ -62,9 +64,10 @@ async function nearby(data) {
   data.close = cityStops().map(one => ({ ...one, away: metresBetween([one.lng, one.lat], [lng, lat]) })).sort((a, b) => a.away - b.away).slice(0, 4);
   redraw("buses");
 }
+const nothingOf = one => one.waiting ? "Its timetable is still being downloaded" : "The city's system gives no data for this line";
 function line(one) {
   const [first] = one.patterns;
-  if (!first) return row({ key: one.id, before: number(one.number), label: one.name, georgian: one.ka, note: "The city's system gives no data for this line" });
+  if (!first) return row({ key: one.id, before: number(one.number), label: one.name, georgian: one.ka, note: nothingOf(one) });
   return row({ key: one.id, before: number(one.number), label: one.name, georgian: one.ka, does: () => openLine(one.id),
     after: h("span", { class: "tail due" }, first.first === null ? "Not today" : [h("b", {}, first.every ? often(first.every) : "Once today"), h("small", {}, first.every ? `${time(first.first)} to ${time(first.last)}` : `at ${time(first.first)}`)]) });
 }
@@ -114,7 +117,7 @@ panel("bus-stop", {
         does: one.line && (() => openLine(one.line, one.pattern, told.id)),
         after: h("span", { class: `tail due${one.live ? " live" : ""}` }, h("b", {}, one.minutes < 1 ? "Now" : one.minutes < 60 ? `${one.minutes} min` : time(one.at)), h("small", {}, one.live ? "live" : "scheduled")) })),
       !told.next.length && h("p", { class: "words" }, `No more buses today.${told.tomorrow === null ? "" : ` The first one tomorrow is at ${time(told.tomorrow)}.`}`),
-      told.others.length > 0 && h("p", { class: "tip" }, `Tbilisi's buses stop here too: ${told.others.join(", ")}. Their times aren't known.`), oldWords(told.old)];
+      told.others.length > 0 && h("p", { class: "tip" }, `More buses stop here: ${told.others.join(", ")}. Their times aren't known.`), oldWords(told.old)];
   },
 });
 
@@ -142,6 +145,7 @@ async function learnLine(data) {
   if (data.told) return showLine(data);
   try {
     [data.told] = await Promise.all([call(`/api/buses/line?id=${encodeURIComponent(data.id)}`), guide()]);
+    learnt(data.told);
     data.got = Date.now();
     if (under(top().name) && top().data === data) showLine(data, top().name === "bus-line");
   } catch (e) { data.failed = e.message; }
@@ -154,7 +158,7 @@ panel("bus-line", {
   draw(data) {
     const { told, failed } = data, one = way(data);
     if (!told) return failed ? [head("Bus"), wrong(failed)] : bones();
-    if (!one) return [top1(told, told), h("p", { class: "words" }, "The city's system gives no data for this line.")];
+    if (!one) return [top1(told, told), h("p", { class: "words" }, `${nothingOf(told)}.`)];
     const from = Math.max(one.stops.findIndex((stop, i) => stop.id === data.stop && i < one.stops.length - 1), 0), trip = tripOf(data, one.times[from]), next = new Set(busesOf(data.id, one.id).map(bus => bus.told?.next));
     return [top1(told, one),
       told.directions.length > 1 && h("div", { class: "words" }, h("div", { class: "segments wide", role: "group", "aria-label": "Which way" }, told.directions.map(way => h("button", { type: "button", "data-key": way.id, "aria-pressed": String(way === one),
