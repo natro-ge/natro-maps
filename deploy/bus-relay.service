@@ -1,0 +1,20 @@
+# The bus relay (bus-relay.py), on a device in Georgia. HERE: its Tailscale address. SERVER: the server's.
+[Unit]
+Description=Natro Maps bus relay
+After=network-online.target tailscaled.service
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/natro-bus-relay/bus-relay.py HERE SERVER
+# Also covers starting before Tailscale has its address.
+Restart=always
+RestartSec=10
+DynamicUser=true
+MemoryMax=100M
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

@@ -90,3 +90,17 @@ To take it off: `sudo systemctl disable --now natro-maps natro-maps-learn.timer`
 Off for everyone until they turn it on under My drives. The page records while it's open with the screen on. OwnTracks records in the background: HTTP mode, with the address My drives shows. What the drives show reaches the map engine each night at about 04:10; to do it now, `sudo systemctl start natro-maps-learn`.
 
 Back up `data/private/`: the saved places, warnings and drives are nowhere else. The same goes for `data/bus_history.db`: a day that's lost can't be collected again.
+
+## 9. Tbilisi's buses, from a server abroad
+
+Tbilisi's bus server refuses the VPS's address (403), but answers one in Georgia. `bus-relay.py` runs on a device there that's always on and on the same Tailscale network, and passes the VPS's questions on. It answers the VPS only, reaches only that bus server, and keeps no key. While it's off, live buses are gone and the timetables that were fetched go on.
+
+On the device (Linux, with Python 3), with the two Tailscale addresses filled in:
+
+```bash
+sudo install -D -m 644 deploy/bus-relay.py /opt/natro-bus-relay/bus-relay.py
+sed 's/HERE SERVER/<device> <vps>/' deploy/bus-relay.service | sudo tee /etc/systemd/system/natro-bus-relay.service
+sudo systemctl daemon-reload && sudo systemctl enable --now natro-bus-relay
+```
+
+On the VPS, in `.env`: `TBILISI_BUS_KEY`, and `TBILISI_BUS_URL=http://<device>:8095/pis-gateway/api`. Restart. The first download takes about half an hour, and goes on where it was cut short.

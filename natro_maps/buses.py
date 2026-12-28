@@ -173,8 +173,8 @@ class Buses:
 
     @classmethod
     def from_env(cls, city=RUSTAVI):
-        """None without a key: the page then has none of its buses."""
-        api = Api.from_env(city.key, city.url)
+        """None without a key: the page then has none of its buses. ..._BUS_URL: another way to its server (deploy/bus-relay.py)."""
+        api = Api.from_env(city.key, os.environ.get(city.key.replace("_KEY", "_URL")) or city.url)
         return cls(api, city=city) if api else None
 
     def _ours(self, id):
