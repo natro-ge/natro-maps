@@ -8,7 +8,7 @@ Still open:
 - **How good Mapbox is here.** It has live traffic and sees the morning peak (checked late on 2026-12-25 and in the peak on Monday 2026-12-28). Not yet compared with Google Maps or your own drives.
 - **On a real phone:** recording a drive from the page and from OwnTracks has been tried only with made-up GPS.
 - **Metro and bus times in trips are estimates.** The real intervals of the lines you use go into `natro_navigation/timetable.json`.
-- **Rustavi's buses.** The guide and the live buses are built (2026-12-28), and not on the VPS yet. Next, in this order: trips by the real timetable, a history of when buses pass their stops, and what can be built on that (last-bus warnings, usual delays, slow streets). There's no written word on how much one may ask the city's server, and its key is the public website's: ask the city for both.
+- **Rustavi's buses.** The guide and the live buses are built and on the VPS (2026-12-28). Next, in this order: trips by the real timetable, a history of when buses pass their stops, and what can be built on that (last-bus warnings, usual delays, slow streets). There's no written word on how much one may ask the city's server, and its key is the public website's: ask the city for both.
 - **Natro's history.** She keeps her replies, so a spoken "45 minutes" from Mapbox is kept there. The tool's own result isn't logged, and heads-ups have no times in them. Decide before friends use it.
 - **City-wide jams from buses** stay off until Tbilisi Transport Company agrees. Nobody has asked them yet.
 
