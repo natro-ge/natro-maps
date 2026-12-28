@@ -4,7 +4,7 @@ import { finding, many, NAMED, pointOf, stopFinding } from "./find.js";
 import { findMe, map, sheetTop, startMap } from "./map.js";
 import { openPlace } from "./places.js";
 import { reopen } from "./trip.js";
-import { layersButton, listen, measuring, startLayers, stopMeasuring, toggleLayers, unpacked, you } from "./extras.js";
+import { listen, measure, measuring, startLayers, stopMeasuring, toggleLayers, unpacked, you } from "./extras.js";
 
 /* Around the map */
 const CHIPS = { pharmacy: "Pharmacy", fuel: "Fuel", grocery: "Grocery", cafe: "Cafe", atm: "ATM", parking: "Parking", metro: "Metro" };
@@ -16,10 +16,11 @@ function chips() {
 $("light").addEventListener("click", () => theme.set(theme.dark ? "light" : "dark"));
 $("you").addEventListener("click", e => you(e.currentTarget));
 $("locate").addEventListener("click", findMe);
+$("measure").addEventListener("click", () => measuring() ? stopMeasuring() : measure());
 $("in").addEventListener("click", () => map?.zoomIn());
 $("out").addEventListener("click", () => map?.zoomOut());
 $("layers").addEventListener("click", () => toggleLayers());
-for (const [id, name] of [["you", "user"], ["locate", "locate"], ["in", "plus"], ["out", "minus"]]) $(id).append(icon(name));
+for (const [id, name] of [["you", "user"], ["measure", "ruler"], ["locate", "locate"], ["in", "plus"], ["out", "minus"]]) $(id).append(icon(name));
 const shade = () => $("light").replaceChildren(icon(theme.dark ? "sun" : "moon"));
 addEventListener("theme", shade);
 shade();
@@ -46,7 +47,12 @@ function heights() {
   return { full, mid: Math.min(full, Math.round(innerHeight * 0.47)), peek: Math.min(full, 118) };
 }
 function rest(to, from = height) {
-  if (wide.matches) { sheet.style.removeProperty("height"); return document.documentElement.style.removeProperty("--clear"); }
+  if (wide.matches || top().name === "home" && !finding()) {  // only the search box
+    height = 0;
+    sheet.style.removeProperty("height");
+    document.body.classList.remove("covered");
+    return document.documentElement.style.removeProperty("--clear");
+  }
   size = to;
   height = finding() ? innerHeight - $("bar").getBoundingClientRect().bottom - 8 : heights()[to];
   const most = Math.max(from, height);
@@ -127,5 +133,6 @@ async function bringHome() {
 }
 begin().catch(e => {
   document.body.classList.remove("starting");
+  document.body.classList.add("failed");
   $("panel").replaceChildren(h("div", { class: "words" }, h("p", { class: "wrong" }, e.message), h("button", { type: "button", class: "side", onclick: () => location.reload() }, "Try again")));
 });

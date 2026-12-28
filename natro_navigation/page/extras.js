@@ -1,7 +1,7 @@
 /* The rest: the map's layers, measuring, warnings about a trip, recorded drives, heads-ups and sharing. */
-import { $, app, call, clock, close, distance, doing, h, icon, into, long, menu, metresBetween, open, panel, redraw, store, tell, top } from "./core.js";
+import { $, app, call, clock, close, distance, doing, h, icon, into, long, menu, metresBetween, open, panel, redraw, store, tell, top, wide } from "./core.js";
 import { head } from "./places.js";
-import { css, feature, fit, look, looks, onTap, put } from "./map.js";
+import { clear, css, feature, fit, look, looks, onTap, put, stick } from "./map.js";
 import { reopen, stopWords } from "./trip.js";
 
 /* Sharing: the place or the trip is in the link itself, nothing is kept for it. */
@@ -22,20 +22,22 @@ const token = () => app.setup.map_token;
 const picture = sat => `https://api.mapbox.com/styles/v1/mapbox/${sat ? "satellite-v9" : theme.dark ? "navigation-night-v1" : "streets-v12"}/static/44.7995,41.6935,12.5/120x80@2x?attribution=false&logo=false&access_token=${token()}`;
 export function layersButton() {
   const image = h("img", { src: picture(!looks.sat), alt: "", onerror: e => { e.target.hidden = true; } });
-  $("layers").replaceChildren(...(token() ? [image] : []), icon("layers"), h("span", {}, "Layers"));
+  into($("layers"), h("span", { class: "face" }, token() && image, icon("layers"), h("b", {}, "Layers")));
 }
+const INSTEAD = { traffic: "jams", jams: "traffic" };  // one or the other
 function layers() {
   const type = (sat, words) => h("button", { type: "button", "aria-pressed": String(looks.sat === sat), onclick: () => { look("sat", sat); layersButton(); fill(); } },
     h("img", { src: picture(sat), alt: "", width: 120, height: 80 }), words);
   const flip = (name, words, note) => h("button", { type: "button", role: "switch", class: "switch", "aria-checked": String(looks[name]), onclick: async () => {
-    if (name !== "traffic" && !looks[name]) try { await bring[name](); } catch (e) { return tell(e.message, { bad: true }); }
+    if (bring[name] && !looks[name]) try { await bring[name](); } catch (e) { return tell(e.message, { bad: true }); }
     look(name, !looks[name]);
+    if (looks[name] && name in INSTEAD) look(INSTEAD[name], false);
     overlay();
     fill();
   } }, h("span", { class: "two" }, h("b", {}, words), h("small", {}, note)), h("i"));
   const shade = (to, words) => h("button", { type: "button", "aria-pressed": String(theme.kept === to), onclick: () => { theme.set(to); fill(); } }, words);
   return [h("div", { class: "types", role: "group", "aria-label": "Kind of map" }, type(false, "Map"), type(true, "Satellite")),
-    h("div", {}, flip("traffic", "Live traffic", "How the roads go right now"), app.setup.transit && flip("lines", "Metro and bus", "Lines, stations and stops"),
+    h("div", {}, flip("traffic", "Live traffic", "Main roads, right now"), flip("jams", "Traffic jams only", "Just where it's slow"), app.setup.transit && flip("lines", "Metro and bus", "Lines, stations and stops"),
       app.setup.drives && flip("speeds", "My road speeds", "Learnt from your drives, at this hour")),
     h("div", { class: "segments", role: "group", "aria-label": "Light or dark" }, shade("light", "Light"), shade("dark", "Dark"), shade("auto", "Auto"))];
 }
@@ -47,8 +49,15 @@ function fill() {
 export function toggleLayers(to = $("layers-panel").hidden) {
   $("layers-panel").hidden = !to;
   $("layers").setAttribute("aria-expanded", String(to));
-  if (to) { fill(); $("layers-panel").querySelector("button").focus(); }
+  if (!to) return;
+  fill();
+  // Beside the card where it reaches this low, or else beside the button.
+  const box = $("layers-panel"), card = $("side").getBoundingClientRect();
+  box.style.left = wide.matches ? `${Math.max($("layers").offsetLeft + $("layers").offsetWidth + 12, card.bottom > box.offsetTop - 12 ? card.right + 16 : 0)}px` : "";
+  box.querySelector("button").focus({ preventScroll: true });
 }
+/* The button is in the corner, unless the card is there. */
+new ResizeObserver(() => document.body.classList.toggle("tall", $("side").getBoundingClientRect().bottom > innerHeight - 110)).observe($("side"));
 document.addEventListener("pointerdown", e => { if (!$("layers-panel").hidden && !e.target.closest("#layers-panel, #layers")) toggleLayers(false); });
 $("layers-panel").addEventListener("keydown", e => { if (e.key === "Escape") { e.stopPropagation(); toggleLayers(false); $("layers").focus(); } });
 
@@ -78,12 +87,14 @@ export async function startLayers() {
   overlay();
 }
 
-/* Measuring */
+/* Measuring: a click adds a point, dragging moves one, a right click (or holding it) takes it away. */
 let ends = null, forgetTap = null;
-export function measure(from) {
+const fine = matchMedia("(pointer: fine)");
+export function measure(from = null) {
   stopMeasuring();
-  ends = [from];
+  ends = from ? [from] : [];
   forgetTap = onTap(({ lng, lat }) => { ends.push([lng, lat]); ruler(); return true; }, true);
+  dispatchEvent(new CustomEvent("panel", { detail: { size: "peek" } }));  // on a phone the map needs the screen
   ruler();
 }
 export const measuring = () => ends !== null;
@@ -93,15 +104,32 @@ export function stopMeasuring() {
   forgetTap();
   ruler();
 }
+const measured = () => ends.slice(1).reduce((all, at, i) => all + metresBetween(at, ends[i]), 0);
+const string = () => put("ruler", ends?.length > 1 ? [feature(ends, { colour: css("--acc") })] : []);
 function ruler() {
+  document.body.classList.toggle("measuring", !!ends);
+  $("measure").setAttribute("aria-pressed", String(!!ends));
   $("ruler").hidden = !ends;
-  const spots = ends || [], colour = css("--acc"), fill = css("--p");
-  put("ruler", spots.length > 1 ? [feature(spots, { colour })] : []);
-  put("ruler-ends", spots.map(at => feature(at, { colour, fill }, "Point")));
+  clear("ruler");
+  string();
   if (!ends) return;
-  const metres = spots.slice(1).reduce((all, at, i) => all + metresBetween(at, spots[i]), 0);
-  into($("ruler"), icon("ruler"), h("span", { class: "two", role: "status" }, h("b", {}, metres ? distance(metres) : "Click where to measure to"), h("small", {}, metres ? "In a straight line. Click on to add to it" : "In a straight line")),
-    spots.length > 1 && h("button", { type: "button", class: "text", onclick: () => { ends.pop(); ruler(); } }, "Undo"), h("button", { type: "button", class: "text", onclick: stopMeasuring }, "Done"));
+  ends.forEach((at, i) => knot(at, i));
+  said();
+}
+function said() {
+  const act = (words, does) => h("button", { type: "button", class: "text", onclick: does }, words);
+  into($("ruler"), icon("ruler"), h("span", { class: "two", role: "status" }, h("b", {}, ends.length > 1 ? distance(measured()) : fine.matches ? "Click the map to measure" : "Tap the map to measure"),
+    h("small", {}, ends.length ? fine.matches ? "Drag a point to move it, right-click to remove it" : "Drag a point to move it, hold it to remove it" : "In a straight line, from point to point")),
+    ends.length > 0 && act("Clear", () => { ends = []; ruler(); }), act("Done", stopMeasuring));
+}
+function knot(at, i) {
+  let held;
+  const drop = e => { e?.preventDefault(); e?.stopPropagation(); clearTimeout(held); if (!one.isConnected || !ends) return; ends.splice(i, 1); ruler(); };
+  const one = h("button", { type: "button", class: "knot", "aria-label": `Point ${i + 1}. Drag to move it, Delete to remove it`, oncontextmenu: drop, onclick: e => e.stopPropagation(),
+    onkeydown: e => { if (e.key === "Delete" || e.key === "Backspace") drop(e); },
+    ontouchstart: () => { held = setTimeout(() => { navigator.vibrate?.(12); drop(); }, 600); }, ontouchmove: () => clearTimeout(held), ontouchend: () => clearTimeout(held) });
+  const to = ({ lng, lat }) => { if (!ends) return; ends[i] = [lng, lat]; string(); said(); };
+  stick("ruler", one, at, { moving: to, moves: to });
 }
 addEventListener("paint", () => ends && ruler());
 

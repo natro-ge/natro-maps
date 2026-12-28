@@ -31,12 +31,15 @@ Works: places, streets and house numbers found in either alphabet; trips with up
 Chosen for the redesign, and built (2026-12-28): one search box in a card on the left (on a phone, a bar with a pull-up sheet), as Google Maps has it.
 - On the map: place cards, satellite, light, dark and automatic, live traffic colours, metro and bus lines with stops, saved places and recents, "how far can I get".
 - On trips: best time to leave, the other choices for a stop with their extra minutes, sharing by link, minutes shown on the roads, building a trip by right-click or long-press. Measuring a distance.
+- Second round, the same day: only the search box shows until it's clicked. Up to three different roads for the same stops, compared in a list and drawn when ticked; before that only the person's own route is on the map. Jams with the minutes they cost. Steps with street names that show their part of the map. "Any cafe (its name)", with a button that keeps that one. Roads, ends and stops that can be dragged. An open trip that checks its traffic again and says when something got quicker. A ruler button.
 - It can go on a phone's home screen, and still needs the internet.
 - The page is in English only. Place names come in both languages.
 - Commutes became a warning on a trip. My drives moved to the profile menu, and its road speeds are a map layer.
 
 Limits:
 - Mapbox results are shown and never stored: not on disk, not in logs.
+- What a jam is caused by can't be told: Mapbox gave no incidents for any trip tried here. Jams are known only for a trip that starts now.
+- Mapbox knows two roads at most here, and names a stretch by its first metres. More roads, and the street of every piece, come from our own map engine.
 - Mapbox's Raster Tiles API answers 429 for this account. Satellite works through its Static Tiles API (512 px tiles of `satellite-v9`), free up to 200,000 tiles a month.
 - Places are OpenStreetMap's: no photos, reviews or ratings, and about a quarter of shops have opening hours. Google's can't be shown on another company's map.
 - Metro and bus times are estimates. There is no timetable to go by.

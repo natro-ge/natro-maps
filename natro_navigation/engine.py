@@ -63,12 +63,34 @@ class Valhalla:
         legs = trip["trip"]["legs"]
         return [leg["summary"]["time"] for leg in legs], [spot for leg in legs for spot in unpack(leg["shape"])]
 
+    def roads(self, start, end, without=None):
+        """Lines from one point to another by different roads, the quickest on empty roads first. without: a ring of
+        (lng, lat) not to go through."""
+        body = {"locations": [_location(start), _location(end)], "costing": "auto", "directions_type": "none", "alternates": 2}
+        if without:
+            body["exclude_polygons"] = [without]
+        found = self._ask("route", body, none_for=(442, 171))
+        trips = [found["trip"], *(one["trip"] for one in found.get("alternates") or ())] if found else []
+        return [[spot for leg in trip["legs"] for spot in unpack(leg["shape"])] for trip in trips]
+
     def reach(self, point, minutes=(10, 20, 30)):
         """How far a car gets on empty roads: {minutes: GeoJSON geometry}, the furthest first."""
         body = {"locations": [_location(point)], "costing": "auto", "polygons": True, "denoise": 0.5, "generalize": 60,
                 "contours": [{"time": one} for one in minutes]}
         found = self._ask("isochrone", body, none_for=(171, 442))
         return {one["properties"]["contour"]: one["geometry"] for one in found["features"]} if found else {}
+
+    def along(self, line):
+        """What the street is called at each piece of a line along roads, "" where it has no name; None when the line
+        fits no roads."""
+        body = {"shape": [{"lat": lat, "lon": lng} for lng, lat in line], "costing": "auto", "shape_match": "map_snap",
+                "filters": {"action": "include", "attributes": ["edge.names", "matched.edge_index"]}}
+        found = self._ask("trace_attributes", body, none_for=(442, 443, 444, 445, 154, 171, 172))
+        if not found or len(found["matched_points"]) != len(line):
+            return None
+        names = [(edge.get("names") or [""])[0] for edge in found["edges"]]
+        return [names[n] if (n := point.get("edge_index", len(names))) < len(names) else ""
+                for point in found["matched_points"][1:]]
 
     def match(self, track):
         """The roads a recorded drive went by: Valhalla's own answer, or None when it fits none. track:

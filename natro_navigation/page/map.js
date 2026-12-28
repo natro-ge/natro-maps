@@ -3,7 +3,7 @@ import { $, app, h, icon, store, tell, wide } from "./core.js";
 
 export let map = null;
 let drawn = false;  // the style is in, so layers can be added
-export const looks = { sat: store.get("satellite", false), traffic: store.get("traffic", false), lines: store.get("lines", false), speeds: store.get("speeds", false) };
+export const looks = { sat: store.get("satellite", false), traffic: store.get("traffic", false), jams: store.get("jams", false), lines: store.get("lines", false), speeds: store.get("speeds", false) };
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 const EMPTY = { type: "FeatureCollection", features: [] };
 const data = {};  // what each source holds, kept because changing the style throws the sources away
@@ -19,20 +19,28 @@ const LAYERS = [
   ["metro-case", "metro", "line", { "line-color": ["get", "case"], "line-width": width(5, 11) }, ROUND],
   ["metro", "metro", "line", { "line-color": ["get", "colour"], "line-width": width(3, 7) }, ROUND],
   ["roads", "roads", "line", { "line-color": ["get", "colour"], "line-width": width(3, 7) }, ROUND],
-  ["others-case", "others", "line", { "line-color": CASE, "line-width": width(5.5, 9) }, ROUND],
-  ["others", "others", "line", { "line-color": ["get", "colour"], "line-width": width(3.5, 6) }, ROUND, ["!=", ["get", "kind"], "walk"]],
-  ["chosen-case", "chosen", "line", { "line-color": CASE, "line-width": width(8.5, 14) }, ROUND],
-  ["chosen", "chosen", "line", { "line-color": ["get", "colour"], "line-width": width(5, 9) }, ROUND, ["!=", ["get", "kind"], "walk"]],
+  ["others-case", "others", "line", { "line-color": CASE, "line-width": width(6, 10) }, ROUND],
+  ["others", "others", "line", { "line-color": ["get", "colour"], "line-width": width(3.8, 6.5) }, ROUND],
+  ["lit", "lit", "line", { "line-color": ["get", "colour"], "line-width": width(16, 26), "line-opacity": 0.32 }, ROUND],
+  ["chosen-case", "chosen", "line", { "line-color": CASE, "line-width": width(7.5, 13) }, ROUND],
+  ["chosen", "chosen", "line", { "line-color": ["get", "colour"], "line-width": width(5, 9.5) }, ROUND, ["!=", ["get", "kind"], "walk"]],
   ["walks", "chosen", "line", { "line-color": ["get", "colour"], "line-width": 4.5, "line-dasharray": [0.1, 1.8] }, ROUND, ["==", ["get", "kind"], "walk"]],
   ["bus-stops", "bus-stops", "circle", { "circle-radius": width(2, 6), "circle-color": ["get", "fill"], "circle-stroke-width": 2, "circle-stroke-color": ["get", "colour"] }, {}, null, 13.2],
   ["stations", "stations", "circle", { "circle-radius": width(3, 7), "circle-color": ["get", "fill"], "circle-stroke-width": width(2, 3.5), "circle-stroke-color": ["get", "colour"] }],
-  ["ruler", "ruler", "line", { "line-color": ["get", "colour"], "line-width": 3.5, "line-dasharray": [1.5, 1.5] }],
-  ["ruler-ends", "ruler-ends", "circle", { "circle-radius": 5.5, "circle-color": ["get", "fill"], "circle-stroke-width": 3, "circle-stroke-color": ["get", "colour"] }],
+  ["grip", "chosen", "line", { "line-color": "#000", "line-width": 24, "line-opacity": 0.01 }, ROUND, ["==", ["get", "kind"], "drive"]],
+  ["ruler", "ruler", "line", { "line-color": ["get", "colour"], "line-width": 3 }, ROUND],
   ["spots", "spots", "circle", { "circle-radius": width(6, 10), "circle-color": ["get", "colour"], "circle-stroke-width": 2, "circle-stroke-color": ["get", "fill"], "circle-opacity": ["get", "opacity"] }],
   ["spot-names", "spots", "symbol", { "text-color": ["get", "ink"], "text-halo-color": ["get", "fill"], "text-halo-width": 1.6 },
     { "text-field": ["get", "name"], "text-size": 13, "text-font": ["DIN Pro Medium", "Arial Unicode MS Regular"], "text-offset": [0, 1.1], "text-anchor": "top", "text-optional": true }, null, 14],
 ];
 const CLICKED = ["others", "spots", "stations", "bus-stops", "roads"];
+/* Live traffic: thin, and only on the roads people drive far on. The smaller ones come as one zooms in. */
+const BIG = ["motorway", "motorway_link", "trunk", "trunk_link", "primary"], MIDDLE = [...BIG, "secondary"], SMALL = [...MIDDLE, "tertiary", "link"];
+const only = names => ["match", ["get", "class"], names, true, false];
+const TRAFFIC = {
+  traffic: { filter: ["step", ["zoom"], only(BIG), 13, only(MIDDLE), 15, only(SMALL)], width: width(0.9, 3) },
+  jams: { filter: ["all", ["match", ["get", "congestion"], ["moderate", "heavy", "severe"], true, false], ["step", ["zoom"], only(MIDDLE), 13, only(SMALL)]], width: width(1.8, 4.5) },
+};
 export const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 export const feature = (coordinates, properties = {}, type = "LineString") => ({ type: "Feature", properties, geometry: { type, coordinates } });
 
@@ -85,6 +93,7 @@ export function startMap() {
     dispatchEvent(new Event("moved"));
   });
   map.on("click", clicked);
+  pulls();
   map.on("contextmenu", e => { e.preventDefault(); asked(e.lngLat, e.originalEvent); });
   longPress();
   for (const id of CLICKED) {
@@ -106,10 +115,10 @@ function dress() {
     map.addLayer(looks.sat ? layer : { ...layer, slot: over ? "top" : "middle" }, over ? undefined : below);
   };
   map.addSource("traffic", { type: "vector", url: "mapbox://mapbox.mapbox-traffic-v1" });
-  add({ id: "traffic", type: "line", source: "traffic", "source-layer": "traffic", minzoom: 8,
-    layout: { ...ROUND, visibility: looks.traffic ? "visible" : "none" },
-    paint: { "line-width": width(1.3, 5), "line-offset": width(0.5, 4), "line-emissive-strength": 1,
-      "line-color": ["match", ["get", "congestion"], "low", "#2fa866", "moderate", "#e08a00", "heavy", "#d0342c", "severe", "#7d1414", "rgba(0,0,0,0)"] } });
+  for (const [id, { filter, width: wide }] of Object.entries(TRAFFIC)) add({ id, type: "line", source: "traffic", "source-layer": "traffic", minzoom: 8, filter,
+    layout: { ...ROUND, visibility: looks[id] ? "visible" : "none" },
+    paint: { "line-width": wide, "line-offset": width(0.6, 3), "line-emissive-strength": 1, "line-opacity": ["match", ["get", "congestion"], "low", 0.65, 0.95],
+      "line-color": ["match", ["get", "congestion"], "low", "#4dbb7c", "moderate", "#f29d1f", "heavy", "#e0453a", "severe", "#94201c", "rgba(0,0,0,0)"] } });
   for (const [id, source, type, paint, layout = {}, filter = null, minzoom = 0] of LAYERS) {
     if (!map.getSource(source)) map.addSource(source, { type: "geojson", data: data[source] || EMPTY, tolerance: 0 });
     // Our colours stay as they are at night: Standard would dim them with its lights.
@@ -135,7 +144,7 @@ export function look(name, to) {
   store.set({ sat: "satellite" }[name] || name, to);
   if (!map) return;
   if (name === "sat") wear();
-  if (name === "traffic" && drawn) map.setLayoutProperty("traffic", "visibility", to ? "visible" : "none");
+  if (name in TRAFFIC && drawn) map.setLayoutProperty(name, "visibility", to ? "visible" : "none");
   dispatchEvent(new Event("looks"));
 }
 
@@ -173,6 +182,44 @@ function longPress() {
   for (const over of ["touchend", "touchcancel", "movestart", "contextmenu"]) map.on(over, forget);
 }
 
+/* Pulling the chosen road onto another street, with a mouse. may(): whether it can be now. does(from, to): [lng, lat] */
+let pull = { may: () => false, does: () => {} };
+export const onPull = (may, does) => { pull = { may, does }; };
+function pulls() {
+  const knob = h("div", { class: "knob" }, h("span", {}, "Go through here")), mark = new mapboxgl.Marker({ element: knob });
+  let from = null, to = null, start = null;
+  const over = e => { to = e.lngLat; mark.setLngLat(to); };
+  const done = keep => {
+    const far = keep && Math.hypot(map.project(to).x - start.x, map.project(to).y - start.y) > 8, ends = [from.toArray(), to.toArray()];
+    map.off("mousemove", over);
+    document.removeEventListener("mouseup", drop);
+    document.removeEventListener("keydown", stop, true);
+    from = null;
+    knob.classList.remove("on");
+    mark.remove();
+    map.getCanvas().style.cursor = "";
+    if (far) pull.does(...ends);
+  };
+  const drop = () => done(true), stop = e => { if (e.key === "Escape") { e.stopPropagation(); done(false); } };
+  map.on("mousemove", "grip", e => {
+    if (from || e.originalEvent.target !== map.getCanvas() || !pull.may()) return;  // not on a pin or a tag
+    mark.setLngLat(e.lngLat).addTo(map);
+    map.getCanvas().style.cursor = "grab";
+  });
+  map.on("mouseleave", "grip", () => { if (!from) { mark.remove(); map.getCanvas().style.cursor = ""; } });
+  map.on("mousedown", "grip", e => {
+    if (e.originalEvent.button || e.originalEvent.target !== map.getCanvas() || !pull.may()) return;
+    e.preventDefault();  // the map itself stays
+    from = to = e.lngLat;
+    start = e.point;
+    mark.setLngLat(from).addTo(map);
+    knob.classList.add("on");
+    map.on("mousemove", over);
+    document.addEventListener("mouseup", drop);
+    document.addEventListener("keydown", stop, true);
+  });
+}
+
 /* Where the person is */
 let me = null, here = null;
 export const findMe = () => me ? me.trigger() : tell("There's no map to show it on.", { bad: true });
@@ -187,7 +234,7 @@ export function whereAmI() {
 }
 
 /* Moving there, clear of the panels */
-export const sheetTop = () => wide.matches ? innerHeight : $("sheet").getBoundingClientRect().top;
+export const sheetTop = () => wide.matches || !$("sheet").getClientRects().length ? innerHeight : $("sheet").getBoundingClientRect().top;
 export function room() {
   if (wide.matches) return { left: $("side").getBoundingClientRect().right + 50, right: 90, top: 80, bottom: 60 };
   return { left: 44, right: 44, top: $("bar").getBoundingClientRect().bottom + 50, bottom: Math.min(innerHeight - sheetTop(), innerHeight * 0.55) + 40 };
@@ -207,23 +254,37 @@ export function clear(group) {
   (groups[group] || []).forEach(one => one.remove());
   groups[group] = [];
 }
-export function stick(group, element, at, { anchor = "center", offset = [0, 0] } = {}) {
+/* moves(at): it can be dragged, and was let go there. moving(at): it's on its way, however little. */
+export function stick(group, element, at, { anchor = "center", offset = [0, 0], moves = null, moving = null } = {}) {
   if (!map) return;
-  (groups[group] ??= []).push(new mapboxgl.Marker({ element, anchor, offset }).setLngLat(at).addTo(map));
+  const one = new mapboxgl.Marker({ element, anchor, offset, draggable: !!moves }).setLngLat(at).addTo(map);
+  if (moves) {
+    element.classList.add("movable");
+    const from = one.getLngLat(), far = () => { const a = map.project(from), b = map.project(one.getLngLat()); return Math.hypot(a.x - b.x, a.y - b.y) > 8; };
+    one.on("dragend", () => moving || far() ? moves(one.getLngLat()) : one.setLngLat(from));  // a click isn't a move
+    if (moving) one.on("drag", () => moving(one.getLngLat()));
+  }
+  (groups[group] ??= []).push(one);
 }
 /* Tags that would cover each other or a pin wait until there's room for them. The chosen way's always shows. */
+const BESIDE = [[0, 0], [0, -32], [0, 32], [46, 0], [-46, 0]];  // where a jam's tag goes when something's on its spot
 export const declutter = () => requestAnimationFrame(() => {
   const kept = [], box = one => one.getBoundingClientRect(), all = names => [...$("map").querySelectorAll(names)];
   const free = (a, over) => over.every(b => a.right < b.left || a.left > b.right || a.bottom < b.top || a.top > b.bottom);
   const pins = all(".pin, .badge, .dot").map(box);
-  for (const one of [...all(".tag.on"), ...all(".tag:not(.on, .small)"), ...all(".tag.small")]) {
-    const at = box(one), shown = one.classList.contains("on") || free(at, [...kept, ...pins]);
+  for (const one of [...all(".tag.on"), ...all(".tag:not(.on, .small)"), ...all(".tag.jam"), ...all(".tag.small:not(.jam)")]) {
+    let at, shown;
+    for (const [x, y] of one.classList.contains("jam") ? BESIDE : [[0, 0]]) {
+      if (one.style.translate || x || y) one.style.translate = `${x}px ${y}px`;
+      at = box(one);
+      if (shown = one.classList.contains("on") || free(at, [...kept, ...pins])) break;
+    }
     one.style.visibility = shown ? "" : "hidden";
     if (shown) kept.push(at);
   }
 });
-export function pin(group, at, name = "") {
-  stick(group, h("div", { class: "pin", role: "img", "aria-label": name }, h("i")), at, { anchor: "bottom", offset: [0, 4] });
+export function pin(group, at, name = "", moves = null) {
+  stick(group, h("div", { class: "pin", role: "img", "aria-label": name, title: moves && `${name}. Drag to move it` }, h("i")), at, { anchor: "bottom", offset: [0, 4], moves });
 }
-export const dot = (group, at, name = "") => stick(group, h("div", { class: "dot", role: "img", "aria-label": name }), at);
-export const badge = (group, at, kind, name) => stick(group, h("div", { class: "badge", role: "img", "aria-label": name }, icon(kind, 16)), at);
+export const dot = (group, at, name = "", moves = null) => stick(group, h("div", { class: "dot", role: "img", "aria-label": name, title: moves && `${name}. Drag to move it` }), at, { moves });
+export const badge = (group, at, kind, name, moves = null) => stick(group, h("div", { class: "badge", role: "img", "aria-label": name, title: moves && `${name}. Drag to move it` }, icon(kind, 16)), at, { moves });

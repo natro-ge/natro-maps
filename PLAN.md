@@ -90,6 +90,7 @@ Turn-by-turn driving is handed to Google Maps by link, as Natro does now. Mapbox
 | `natro_navigation/solver.py`, `hours.py` | Narrowing, search, live-check stopping rule; what's open when it's passed |
 | `natro_navigation/engine.py` | Valhalla client |
 | `natro_navigation/live.py` | Provider interface and Mapbox. Results have no save path |
+| `natro_navigation/roads.py` | A drive up close: its jams, its streets in English, and up to three different roads for it |
 | `natro_navigation/places.py` | OSM places and house numbers, Georgian and English names; metro stops use entrances, not station centres |
 | `natro_navigation/transit.py` | Metro, bus and walking search over a network built from OSM |
 | `natro_navigation/timetable.json`, `days.py` | How often lines run; working days, holidays and hours |
@@ -141,7 +142,7 @@ Turn-by-turn driving is handed to Google Maps by link, as Natro does now. Mapbox
 
 ## Verification
 
-Tests are split into independent groups and run in parallel, so the checks stay quick. Done on 2026-12-28 except the last two of these: 561 tests here on Windows (485 of them on Ubuntu too, before the new page) and Natro's own 1,364. The four example requests were asked of the real Natro. For the first three, her tool and the page gave the same answers to the same trips.
+Tests are split into independent groups and run in parallel, so the checks stay quick. Done on 2026-12-28 except the last two of these: 580 tests here on Windows (485 of them on Ubuntu too, before the new page) and Natro's own 1,364. The four example requests were asked of the real Natro. For the first three, her tool and the page gave the same answers to the same trips.
 
 - **Solver is right:** on random Tbilisi and Rustavi queries, its answer equals brute force over every candidate, using the same engine.
 - **Stopping rule:** a fake live provider proves it never stops before the true best within the cap, and never exceeds 12 calls.

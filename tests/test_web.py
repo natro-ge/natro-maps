@@ -128,8 +128,10 @@ def test_the_plan_comes_first(monkeypatch):
 
 
 def drawn(jams):
-    route = {"duration": 60, "legs": [{"duration": 60, "annotation": {"congestion": jams}}],
-             "geometry": {"coordinates": [[44.8, 41.7], [44.81, 41.7], [44.82, 41.7]]}}
+    each = len(jams)
+    route = {"duration": 60, "legs": [{"duration": 60, "annotation": {
+        "congestion": jams, "duration": [30.0] * each, "distance": [830.0] * each}}],
+             "geometry": "_{rcoAowmkbt@?_pR?_pR"}
     http = httpx.Client(transport=httpx.MockTransport(
         lambda request: httpx.Response(200, json={"code": "Ok", "routes": [route]})))
     return Mapbox("t", http, draw=True).route([Point(lat=41.7, lng=44.8), Point(lat=41.7, lng=44.82)])

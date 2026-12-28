@@ -79,7 +79,7 @@ Put `NATRO_NAVIGATION_TOKEN` in Natro's `.env` and restart her. Ask: "drive to V
 
 ## 7. Updating and removing
 
-`deploy/send.sh natro@<vps>`, then on the VPS `uv sync --no-dev` and `sudo systemctl restart natro-navigation`. Nothing else restarts. The restart needs an account that may use `sudo`, which `natro` may not, so have it ready: until then the new page runs on the old program, and trips fail.
+`deploy/send.sh natro@<vps>`, then on the VPS `uv sync --no-dev` and `sudo systemctl restart natro-navigation`. Nothing else restarts. The restart needs an account that may use `sudo`, which `natro` may not, so have it ready (`ssh root@<vps> systemctl restart natro-navigation`): until then the new page runs on the old program, and trips fail.
 
 To take it off: `sudo systemctl disable --now natro-navigation natro-navigation-learn.timer`, `sudo docker compose --env-file .env -f deploy/compose.yaml down`, `sudo tailscale serve --http=8093 off` and `--https=8443 off`, take the address off the tunnel, then remove its files from `/etc/systemd/system`, `/etc/sudoers.d/natro-valhalla` and `/usr/local/sbin/natro-valhalla`.
 

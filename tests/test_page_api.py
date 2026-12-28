@@ -8,6 +8,7 @@ from test_connect import NOW, PLACES
 from test_transit import BUS, METRO, city
 
 from natro_navigation.errors import Unavailable
+from natro_navigation.live import Live, Step
 from natro_navigation.places import Place, Places
 from natro_navigation.planner import Planner
 from natro_navigation.saved import MOST, Saved
@@ -26,8 +27,23 @@ TOWN = Places([
 
 
 class Roads(FakeLive):
+    """Two roads: one straight, one that bends north by about a kilometre."""
+
+    def bent(self, points, by, slower=1.0):
+        live, (start, *_, end) = self.route(points), points
+        line = ((start.lng, start.lat), ((start.lng + end.lng) / 2, (start.lat + end.lat) / 2 + by), (end.lng, end.lat))
+        return Live(live.seconds * slower, None, live.legs, line, ("low", "heavy"), (500.0, 700.0), (0.0, 240.0),
+                    (Step(0, 0, "ილია ჭავჭავაძის გამზირი", "Turn right onto ილია ჭავჭავაძის გამზირი.", 60.0, 1200.0),))
+
     def roads(self, points, depart_at=None, arrive_by=None):
-        return [self.route(points), self.route(points)]
+        return [self.bent(points, 0.01, 1.2), self.bent(points, 0), self.bent(points, 0.0001)]
+
+    def road(self, points, by, depart_at=None, arrive_by=None):
+        self.by = by
+        return self.bent(points, by[0][1].lat - points[0].lat if by else 0)
+
+    def time(self, points, depart_at=None):
+        return self.route(points)
 
 
 class Reaches(Engine):
@@ -90,6 +106,11 @@ POINTS = [{"lat": 41.55, "lng": 45.0, "name": "A"}, {"lat": 41.71, "lng": 44.75,
 def test_more_of_a_drive():
     now = client(provider=Roads(1)).post("/api/drive", json={"points": POINTS}).json()
     assert len(now["others"]) == 2 and len(now["times"]) == 9 and now["times"][0]["now"]
+    quick, slow = now["others"]
+    assert quick["seconds"] < slow["seconds"] and quick["line"][1] != slow["line"][1]
+    assert quick["by"] == ["Ilia Chavchavadze Avenue"] and quick["metres"] == 1200
+    assert quick["steps"][0]["words"] == "Turn right onto Ilia Chavchavadze Avenue"
+    assert quick["slow"] == [{"first": 1, "last": 2, "level": "heavy", "metres": 700, "minutes": 4, "street": "Ilia Chavchavadze Avenue"}]
     later = client(provider=Roads(1)).post("/api/drive", json={"points": POINTS, "leave_at": "2026-12-26T12:00"}).json()["times"]
     assert [one["at"][11:16] for one in later][:3] == ["11:30", "11:45", "12:00"] and not later[0]["now"]
     # Never a time that has passed.
@@ -101,8 +122,25 @@ def test_more_of_a_drive():
     assert late[-1]["late"] and [one["late"] for one in late] == sorted(one["late"] for one in late)
 
 
+def test_a_road_of_ones_own():
+    provider = Roads(1)
+    app, by = client(provider=provider), {"lat": 41.6, "lng": 44.9, "after": 1}
+    found = app.post("/api/road", json={"points": POINTS, "by": [by]}).json()
+    assert found["line"][1][1] == round((41.55 + 41.71) / 2 + 0.05, 5) and found["legs"] and found["steps"]
+    assert [(after, point.lat) for after, point in provider.by] == [(1, 41.6)]
+    app.post("/api/road", json={"points": POINTS, "by": [{**by, "after": 2}]})  # past the end
+    assert provider.by == []
+    provider.road = lambda *args, **more: None
+    assert app.post("/api/road", json={"points": POINTS, "by": [by]}).status_code == 400
+    assert app.post("/api/road", json={"points": POINTS, "by": [{**by, "after": 0}]}).status_code == 400
+    assert client().post("/api/road", json={"points": POINTS}).status_code == 503
+
+
 def test_more_of_a_drive_can_fail_quietly():
     class Down(Roads):
+        def time(self, *args, **more):
+            raise Unavailable("No.")
+
         def roads(self, *args, **more):
             raise Unavailable("no")
         route = roads

@@ -43,6 +43,12 @@ class Engine:
         cost = [seconds(a, b) * (8 if on_foot else 1) for a, b in itertools.pairwise(points)]
         return cost, [(p.lng, p.lat) for p in points]
 
+    def roads(self, start, end, without=None):
+        return []
+
+    def along(self, line):
+        return None
+
 
 def through(points, cost=seconds):
     return sum(cost(a, b) for a, b in itertools.pairwise(points))

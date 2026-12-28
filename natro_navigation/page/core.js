@@ -51,6 +51,10 @@ const ICONS = {
   moon: '<path d="M19.5 14.500A8 8 0 0 1 9.5 4.500a8 8 0 1 0 10 10z"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600L7 7M17 17l1.400 1.400M5.600 18.400L7 17M17 7l1.400-1.400"/>',
   down: '<path d="M6.5 9.500L12 15l5.5-5.5"/>', right: '<path d="M9.5 6.500L15 12l-5.5 5.5"/>', back: '<path d="M14.5 6.500L9 12l5.5 5.5"/>',
+  left: '<path d="M18 20v-7a3 3 0 0 0-3-3H6M10 5.500L5.5 10l4.5 4.500"/>', rightward: '<path d="M6 20v-7a3 3 0 0 1 3-3h9M14 5.500l4.5 4.500-4.5 4.500"/>',
+  ahead: '<path d="M12 20V5M6.5 10.500L12 5l5.5 5.500"/>', round: '<path d="M12 21v-4"/><circle cx="12" cy="11.5" r="5.5"/><path d="M15.900 7.600L20 3.500M16.500 3.500H20V7"/>',
+  tick: '<path d="M5 12.500l4.500 4.500L19 7.500" stroke-width="2.600"/>',
+  flag: '<path d="M6 21V4M6 5h11.500l-2.500 4 2.500 4H6"/>',
   user: '<circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20.500c1-4 4-6 7.5-6s6.5 2 7.5 6"/>',
   reach: '<circle cx="12" cy="12" r="2"/><circle cx="12" cy="12" r="5.5"/><circle cx="12" cy="12" r="9" stroke-dasharray="3 3"/>',
   ruler: '<path d="M3.5 15.500l12-12 5 5-12 12zM7 12l2 2M10 9l2.5 2.500M13 6l2 2"/>',
@@ -156,16 +160,27 @@ export function menu(at, title, items, from = document.activeElement) {
     if (shutMenu !== shut) return;
     shutMenu = null;
     box.remove();
+    if (at instanceof Element) at.setAttribute("aria-expanded", "false");
     document.removeEventListener("pointerdown", outside, true);
     if (back) from?.focus?.();
   };
-  const outside = e => { if (!box.contains(e.target)) shut(); };
+  const outside = e => {
+    if (box.contains(e.target)) return;
+    // Its own button again puts it away: the click that follows mustn't open it anew.
+    if (at instanceof Element && at.contains(e.target)) {
+      const eat = click => { if (at.contains(click.target)) click.stopPropagation(); };
+      addEventListener("click", eat, true);
+      addEventListener("pointerup", () => setTimeout(() => removeEventListener("click", eat, true), 50), { once: true });
+    }
+    shut();
+  };
   box.addEventListener("keydown", e => {
     const all = buttons(), i = all.indexOf(document.activeElement), step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
     if (step) { e.preventDefault(); all[(i + step + all.length) % all.length].focus(); }
     if (e.key === "Escape" || e.key === "Tab") { e.preventDefault(); e.stopPropagation(); shut(true); }
   });
   document.body.append(box);
+  if (at instanceof Element) at.setAttribute("aria-expanded", "true");
   const { width, height } = box.getBoundingClientRect(), edge = 8;
   const [x, y] = at instanceof Element ? (r => [r.right - width, r.bottom + 6])(at.getBoundingClientRect()) : at;
   box.style.left = `${Math.max(edge, Math.min(x, innerWidth - width - edge))}px`;

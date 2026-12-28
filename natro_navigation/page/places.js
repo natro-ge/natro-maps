@@ -1,30 +1,16 @@
 /* The panels about places: the first one, a place, a kind of place on the map, how far one gets, and what's saved. */
 import { $, app, call, capital, close, doing, h, icon, kindIcon, kindWords, long, menu, metresBetween, open, openWords, panel, placeName, placeNote, redraw,
   redrawBar, store, tell, top, under, wide } from "./core.js";
-import { asOwn, called, field, LABELS, many, mine, own, pointOf, recent, rowOf, same, searchBar, slim } from "./find.js";
+import { asOwn, called, field, LABELS, many, own, pointOf, rowOf, same, searchBar, slim } from "./find.js";
 import { centre, clear, css, dot, feature, fit, flyTo, map, onAsk, onTap, pin, put, sheetTop } from "./map.js";
-import { goTo, reopen, startFrom, stopAt } from "./trip.js";
-import { measure, share, warnings } from "./extras.js";
+import { canPull, goTo, pullTo, reopen, startFrom, stopAt } from "./trip.js";
+import { measure, measuring, share, warnings } from "./extras.js";
 
 const button = (row, key) => h("button", { type: "button", class: "row", "data-key": key || row.label, onclick: doing(row.does) }, rowOf(row));
 export const head = (words, note, ...more) => h("header", {}, h("h2", {}, words), note && h("p", { class: "soft" }, note), ...more);
 
 /* The first panel */
-panel("home", {
-  size: "mid",
-  bar: searchBar,
-  draw() {
-    const { homes, kept, places, lately } = mine(goTo, { trips: true, unset: app.setup.saves, short: true });
-    const rest = [...kept, ...places];
-    // A place looked at lately is for looking at again; Home and saved ones are for going to.
-    const looked = mine(place => openPlace(place, { fly: true }), { trips: true, short: true }).lately;
-    return [h("div", { class: "homes" }, homes.map(row => button(row))), rest.map(row => button(row)),
-      looked.length > 0 && h("div", { class: "title" }, h("h2", {}, "Recent"), h("button", { type: "button", class: "text", onclick: () => { recent.clear(); redraw("home"); } }, "Clear")),
-      looked.map(row => button(row)),
-      !store.get("asked", false) && h("p", { class: "tip" }, wide.matches ? "Right-click the map to go there, stop there or measure from there."
-        : "Press and hold the map to go there, stop there or measure from there.")];
-  },
-});
+panel("home", { bar: searchBar, draw: () => [] });
 
 /* A place. data: { place, title: what the map calls it, about: all that's known, failed } */
 export function openPlace(place, { fly = false, title = "", stop = false } = {}) {
@@ -233,11 +219,13 @@ onTap((at, what) => {
   return false;
 });
 onAsk(({ lat, lng }, { clientX, clientY }) => {
-  if (!store.get("asked", false)) { store.set("asked", true); redraw("home"); }
+  if (measuring()) return;  // there it takes points away
+  store.set("asked", true);
   const place = { name: "", lat, lng };
   let learnt;
   const known = async () => { await learnt; return place; };
   const box = menu([clientX, clientY], "Finding what's here", [
+    canPull() && ["route", "Drive through here", () => pullTo([lng, lat])],
     ["route", "Go here", async () => goTo(await known())], ["pin", "Start from here", async () => startFrom(await known())],
     ["plus", "Stop here on the way", async () => stopAt({ place: pointOf(await known()) })], ["reach", "How far can I get?", async () => open("reach", { place: await known() })],
     app.setup.saves && ["star", "Save this place", async () => save(await known())], ["ruler", "Measure a distance", () => measure([lng, lat])]]);

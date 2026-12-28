@@ -37,30 +37,34 @@ export function rowOf(row, props = {}) {
 const placeRow = (place, does) => ({ icon: kindIcon(place.kind), label: placeName(place), ka: place.ka, note: placeNote(place), does: () => does(place) });
 
 /* Yours, before anything is typed. does(place) is given a place, trips go where they always do. */
-export function mine(does, { trips = false, unset = false, short = false } = {}) {
+export function mine(does, { trips = false, unset = false } = {}) {
   const homes = Object.keys(LABELS).flatMap(label => {
     const place = own(label);
     if (place) return [{ icon: label, label: LABELS[label], note: place.name, does: () => does(asOwn(place)), tail: warned(place) && "bell" }];
     return unset ? [{ icon: label, label: `Set ${label}`, note: "For quick trips there", does: () => open("pick", { label }) }] : [];
   });
   const kept = trips ? app.saved.trips.slice(-3).reverse().map(one => ({ icon: "route", label: one.name, note: "Saved trip", does: () => reopen(one) })) : [];
-  const places = app.saved.places.filter(one => one.label === "place").slice(short ? -3 : -20).reverse()
+  const places = app.saved.places.filter(one => one.label === "place").slice(trips ? -3 : -20).reverse()
     .map(one => ({ icon: "star", label: one.name, note: "Saved place", does: () => does(asOwn(one)) }));
   const lately = recent.all().filter(one => trips || one.place).filter(one => !one.trip || !app.saved.trips.some(kept => kept.name === tripWords(one.trip)))
-    .slice(0, short ? 5 : 8).map(one => one.trip
+    .slice(0, trips ? 6 : 8).map(one => one.trip
       ? { icon: "route", label: tripWords(one.trip), note: "Recent trip", does: () => reopen(one.trip) }
       : { ...placeRow(one.place, does), icon: "clock" });
   return { homes, kept, places, lately };
 }
 const warned = place => app.commutes.some(one => one.on && same(one.trip.destination, place));
 
-/* What's offered for some words. want: "look" (the search box), "start", "end" or "stop". */
+/* What's offered for some words. A row with a title or a tip can't be chosen. want: "look" (the search box), "start", "end" or "stop". */
 async function offered(want, text, choose, signal) {
   const low = text.toLowerCase(), found = [];
   if (!text) {
     if (want === "stop") return [...kindRows("", choose), ...Object.values(mine(place => choose({ place }))).flat()];
-    const { homes, kept, places, lately } = mine(choose, { trips: want === "look" });
+    const { homes, kept, places, lately } = mine(choose, { trips: want === "look", unset: want === "look" && app.setup.saves });
     if (want === "start") found.push({ icon: "locate", label: "My location", does: async () => choose({ ...await whereAmI(), name: "My location", here: true, kind: "here" }) });
+    if (want === "look") {
+      if (lately.length) lately.unshift({ title: "Recent", act: "Clear", does: recent.clear });
+      if (!store.get("asked", false)) lately.push({ tip: wide.matches ? "Right-click the map to go there, stop there or measure from there." : "Press and hold the map to go there, stop there or measure from there." });
+    }
     return [...found, ...homes, ...kept, ...places, ...lately];
   }
   for (const [label, words] of Object.entries(LABELS)) if (words.toLowerCase().startsWith(low)) {
@@ -116,7 +120,7 @@ export function field(want, choose, words, props = {}) {
     role: "combobox", "aria-expanded": "false", "aria-controls": "found", "aria-autocomplete": "list", value: words(), ...props });
   const mark = to => {
     typing.at = to;
-    const items = [...$("found").children];
+    const items = [...$("found").querySelectorAll("[role=option]")];
     items.forEach((item, i) => item.setAttribute("aria-selected", String(i === to)));
     if (to < 0 || !items[to]) return input.removeAttribute("aria-activedescendant");
     input.setAttribute("aria-activedescendant", items[to].id);
@@ -145,10 +149,13 @@ export function field(want, choose, words, props = {}) {
       note = e.message;
     }
     if (typing !== now || now.stop.signal.aborted) return;
-    now.rows = rows;
+    now.rows = rows.filter(row => !row.title && !row.tip);
     now.old = false;
     document.body.classList.add("finding");
-    into($("found"), rows.map((row, i) => h("li", { id: `found-${i}`, role: "option", class: "row", "aria-selected": "false", onclick: () => pick(i) }, rowOf(row))),
+    const option = (row, i) => h("li", { id: `found-${i}`, role: "option", class: "row", "aria-selected": "false", onclick: () => pick(i) }, rowOf(row));
+    into($("found"), rows.map(row => row.tip ? h("li", { class: "tip", role: "presentation" }, row.tip)
+      : row.title ? h("li", { class: "title", role: "presentation" }, h("h2", {}, row.title), h("button", { type: "button", class: "text", tabindex: -1, onclick: () => { row.does(); look(); } }, row.act))
+        : option(row, now.rows.indexOf(row))),
       note && h("li", { class: "none", role: "presentation" }, note));
     $("found").scrollTop = 0;
     input.setAttribute("aria-expanded", "true");

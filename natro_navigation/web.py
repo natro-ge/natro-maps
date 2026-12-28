@@ -17,7 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.middleware.gzip import GZipMiddleware
 
-from natro_navigation import ask, days, hours
+from natro_navigation import ask, days, hours, roads
 from natro_navigation.access import HEADER as access_header
 from natro_navigation.connect import commute, problem, say_problems, told_as
 from natro_navigation.errors import TrafficError, Unavailable
@@ -61,6 +61,15 @@ class Drive(BaseModel):
     stay_minutes: float = Field(0, ge=0, le=24 * 60)
 
 
+class Passed(ask.Point):
+    """A spot the road was pulled to. after: how many of the drive's points come before it."""
+    after: int = Field(ge=1, le=ask.MOST_STOPS + 1)
+
+
+class Pulled(Drive):
+    by: list[Passed] = Field([], max_length=10)
+
+
 class Fixes(BaseModel):
     points: list[Fix] = Field([], max_length=MOST_POINTS)
     done: bool = False
@@ -71,7 +80,7 @@ def create(planner, reader=None, map_token=None, watch=None, history=None, owner
     """planner: planner.Planner. watch: watch.Watch. history: history.History. owners: the owner's logins.
     access: access.Access, on the public address: nobody gets anything without its word. owntracks: the address for the
     OwnTracks app when it isn't the page's own, as the app can't sign in there. saved: saved.Saved."""
-    places = planner.places
+    places, streets = planner.places, roads.Streets(planner.places, planner.engine)
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     say_problems(app)
 
@@ -198,23 +207,24 @@ def create(planner, reader=None, map_token=None, watch=None, history=None, owner
         found, shut = planner.find(query, moment), hours.Shut(query, moment)
         body = told_as(query, found, moment)
         body["ends"] = [[p.lng, p.lat] for p in (query.origin, query.destination)]
-        for shown, way in zip(body["ways"], found.ways):
+        options = found.car.options if found.car else ()
+        with ThreadPoolExecutor(4) as side:
+            drives = list(side.map(lambda one: roads.drawn(one.live, streets), (*found.ways, *options)))
+        for shown, way, drive in zip(body["ways"], found.ways, drives):
             for leg, one in zip(shown["legs"], way.legs):
                 leg["seconds"] = round(one.seconds)
                 leg["line"] = () if way.live and one.kind == "drive" else planner.transit.line_of(one, planner.engine)
-            shown["line"] = way.live.line if way.live else ()
-            shown["jams"] = way.live.jams if way.live else ()
+            shown |= drive
             for told, visit in zip(shown["stops"], shut.times_on(way)):
                 told["open"] = hours.then(*visit)
         passing = None
-        for shown, option in zip(body["options"], found.car.options if found.car else ()):
+        for shown, option, drive in zip(body["options"], options, drives[len(found.ways):]):
             shown["legs"] = [seconds / 60 for seconds in (option.live or option.plan).legs]
             shown["stays"] = [query.stops[slot].stay_minutes for slot in option.plan.slots]
-            shown["line"] = option.live.line if option.live else ()
-            shown["jams"] = option.live.jams if option.live else ()
+            shown |= drive
             visits = shut.times(option.plan.stops, option.plan.slots, (option.live or option.plan).legs)
-            for told, visit in zip(shown["stops"], visits):
-                told["open"] = hours.then(*visit)
+            for told, visit, slot in zip(shown["stops"], visits, option.plan.slots):
+                told |= {"open": hours.then(*visit), "slot": slot}
             passing = passing or (visits[0][1] if visits else None)
         # Closed ones are told of as they'll be about when they'd be passed.
         body["shut"] = [card(place, passing or moment) for place in found.car.shut] if found.car else []
@@ -237,16 +247,31 @@ def create(planner, reader=None, map_token=None, watch=None, history=None, owner
                 return ask_it()
             except TrafficError:
                 return None
-        with ThreadPoolExecutor(5) as side:
-            roads = side.submit(quietly, lambda: provider.roads(asked.points, depart_at=None if arrive_by else leave, arrive_by=arrive_by))
-            lives = list(side.map(lambda at: quietly(lambda: provider.route(asked.points, depart_at=at)), starts))
-            roads = roads.result() or []
+        with ThreadPoolExecutor(6) as side:
+            others = side.submit(quietly, lambda: roads.other_roads(
+                asked.points, provider, planner.engine, depart_at=None if arrive_by else leave, arrive_by=arrive_by))
+            lives = list(side.map(lambda at: quietly(lambda: provider.time(asked.points, depart_at=at)), starts))
+            others = others.result() or []
         times = [{"at": at.astimezone(ask.TBILISI).isoformat(timespec="minutes"), "now": at == moment,
                   "minutes": round(live.seconds / 60),
                   "late": bool(arrive_by) and at + timedelta(seconds=live.seconds, minutes=asked.stay_minutes) > arrive_by}
                  for at, live in zip(starts, lives) if live]
-        return {"others": [{"seconds": road.seconds, "legs": [leg / 60 for leg in road.legs], "line": road.line, "jams": road.jams}
-                           for road in roads], "times": times}
+        return {"others": [road_told(road) for road in others], "times": times}
+
+    def road_told(road):
+        return {"seconds": road.seconds, "legs": [leg / 60 for leg in road.legs], **roads.drawn(road, streets)}
+
+    @app.post("/api/road")
+    def road(asked: Pulled):
+        """A drive by the road it was pulled to, or as it is now."""
+        if planner.provider is None:
+            raise Unavailable("Roads can't be chosen without live traffic: it needs a Mapbox token.")
+        arrive_by = ask.local(asked.arrive_by)
+        found = planner.provider.road(asked.points, [(one.after, one) for one in asked.by if one.after < len(asked.points)],
+                                      depart_at=None if arrive_by else ask.local(asked.leave_at), arrive_by=arrive_by)
+        if not found:
+            raise TrafficError("There's no road through there. Try a spot nearer to one.")
+        return road_told(found)
 
     if watch:
         commutes_of(app, planner, watch, owners)
