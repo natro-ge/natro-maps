@@ -1,0 +1,83 @@
+"""Everything at once: the page, Natro's connector, the commutes' watch and the recorded drives.
+
+    uv run python -m natro_navigation
+
+One program, because the heads-ups are only in memory and both the page and Natro ask for them.
+"""
+import asyncio
+import os
+import socket
+import sys
+import threading
+from pathlib import Path
+
+import uvicorn
+
+from natro_navigation import connect, web
+from natro_navigation.cli import load_env
+from natro_navigation.engine import Valhalla
+from natro_navigation.errors import TrafficError
+from natro_navigation.history import History
+from natro_navigation.live import Mapbox
+from natro_navigation.people import owners
+from natro_navigation.places import Places
+from natro_navigation.planner import Planner
+from natro_navigation.read import reader_from_env
+from natro_navigation.transit import Transit
+from natro_navigation.watch import Commutes, Watch
+
+
+def main():
+    load_env(Path(__file__).parent.parent / ".env")
+    page = int(os.environ.get("NATRO_NAVIGATION_WEB_PORT") or web.PORT)
+    connector = int(os.environ.get("NATRO_NAVIGATION_PORT") or connect.PORT)
+    for port in (page, connector):
+        if taken(port):
+            sys.exit(f"Something is on port {port} already. If it's Natro Navigation, it's at http://127.0.0.1:{page}")
+    try:
+        places, engine, transit = Places.load(), Valhalla(), Transit.load()
+    except TrafficError as e:
+        sys.exit(str(e))
+    if transit is None:
+        print("No metro and bus network yet (scripts/build_transit.py): trips are by car only.")
+    # The page draws the roads. Natro and the commutes only need the times.
+    planner = Planner(places, engine, Mapbox.from_env(), transit)
+    drawing = Planner(places, engine, Mapbox.from_env(draw=True), transit)
+    watch, history = Watch(planner, Commutes()), History(engine, places)
+    public = os.environ.get("MAPBOX_TOKEN", "")
+    apps = [(web.create(drawing, reader_from_env(), public if public.startswith("pk.") else None, watch, history,
+                        owners()), page)]
+    if token := os.environ.get("NATRO_NAVIGATION_TOKEN"):
+        apps.append((connect.create(planner, token, watch), connector))
+    else:
+        print("No NATRO_NAVIGATION_TOKEN in .env: Natro can't ask.")
+    stop = threading.Event()
+    for work in ([watch] if planner.provider else []) + [history]:
+        threading.Thread(target=work.run, args=(stop,), daemon=True).start()
+    print(f"Natro Navigation is at http://127.0.0.1:{page}", flush=True)
+    try:
+        asyncio.run(serve(apps))
+    except KeyboardInterrupt:
+        pass
+    finally:
+        stop.set()
+
+
+def taken(port):
+    with socket.socket() as one:
+        one.settimeout(1)
+        return one.connect_ex(("127.0.0.1", port)) == 0
+
+
+async def serve(apps):
+    """Both, until either stops: half of it working would only hide that."""
+    servers = [uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning")) for app, port in apps]
+    running = [asyncio.create_task(server.serve()) for server in servers]
+    await asyncio.wait(running, return_when=asyncio.FIRST_COMPLETED)
+    for server in servers:
+        server.should_exit = True
+    await asyncio.gather(*running)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,13 @@
+# Gives the map engine what recorded drives have shown (natro_navigation/learn.py). Run each night by the timer.
+
+[Unit]
+Description=Natro Navigation learns from recorded drives
+After=docker.service natro-navigation.service
+
+[Service]
+Type=oneshot
+User=natro
+WorkingDirectory=/home/natro/natro-navigation
+# Docker, but only for the map engine (deploy/natro-valhalla).
+Environment="NATRO_NAVIGATION_DOCKER=sudo -n /usr/local/sbin/natro-valhalla"
+ExecStart=/home/natro/natro-navigation/.venv/bin/python -m natro_navigation.learn

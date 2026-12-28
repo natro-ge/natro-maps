@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>Natro Navigation</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="https://api.mapbox.com/mapbox-gl-js/v3.37.1/mapbox-gl.css">
+  <link rel="stylesheet" href="/style.css">
+  <script src="https://api.mapbox.com/mapbox-gl-js/v3.37.1/mapbox-gl.js" defer></script>
+  <script src="/app.js" defer></script>
+  <script src="/commutes.js" defer></script>
+  <script src="/drives.js" defer></script>
+</head>
+<body>
+  <main class="panel">
+    <h1 class="unseen">Natro Navigation: Tbilisi and Rustavi</h1>
+    <nav id="tabs" aria-label="Parts of Natro Navigation" hidden>
+      <button type="button" data-view="trip" aria-current="page">Trip</button>
+      <button type="button" data-view="commutes">Commutes</button>
+      <button type="button" data-view="drives">My drives</button>
+    </nav>
+    <div id="news" role="status"></div>
+
+    <div id="trip-view" class="view">
+
+    <form id="say" class="say" hidden>
+      <label for="sentence">Say the trip in a sentence</label>
+      <div class="say-row">
+        <textarea id="sentence" rows="2" maxlength="500" placeholder="Rustavi to Vake by 10, with a pharmacy on the way, at most 10 minutes extra"></textarea>
+        <button type="submit">Fill in</button>
+      </div>
+    </form>
+
+    <form id="trip" class="sign" autocomplete="off">
+      <div class="route">
+        <div class="field">
+          <label for="origin">From</label>
+          <input id="origin" placeholder="Area, street or place" maxlength="200">
+          <button type="button" class="quiet" id="here">Use my location</button>
+        </div>
+        <ol id="stops" aria-label="Stops"></ol>
+        <div class="field adding">
+          <label for="add">Stop at</label>
+          <input id="add" placeholder="Pharmacy, metro, fuel or a place" maxlength="200">
+        </div>
+        <div class="field">
+          <label for="destination">To</label>
+          <input id="destination" placeholder="Area, street or place" maxlength="200">
+          <button type="button" class="quiet" id="swap">Swap</button>
+        </div>
+      </div>
+      <div class="limits">
+        <label>When
+          <select id="when">
+            <option value="now">Leave now</option>
+            <option value="depart_at">Leave at</option>
+            <option value="arrive_by">Arrive by</option>
+          </select>
+        </label>
+        <label id="at-label" hidden>Time <input id="at" type="datetime-local"></label>
+        <label id="extra-label" hidden>Extra minutes, at most <input id="extra" type="number" min="0" max="240" step="1" placeholder="Any"></label>
+        <label id="fixed-label" class="check" hidden><input id="fixed" type="checkbox"> Keep this order</label>
+        <fieldset id="modes" hidden>
+          <legend class="unseen">Ways to compare</legend>
+          <label><input type="checkbox" value="car" checked> Car</label>
+          <label><input type="checkbox" value="transit" checked> Metro and bus</label>
+          <label><input type="checkbox" value="park_ride" checked> Park and ride</label>
+        </fieldset>
+      </div>
+      <button type="submit" class="go">Find the best way</button>
+    </form>
+
+    <section id="answer" aria-label="Ways there" hidden>
+      <p id="summary"></p>
+      <ol id="options"></ol>
+      <p id="notes" class="notes"></p>
+      <button type="button" id="often" class="plain" hidden>Warn me about this trip</button>
+    </section>
+    </div>
+
+    <div id="commutes-view" class="view" hidden>
+      <h2>Commutes</h2>
+      <p class="lead">Before each one, the traffic is checked against what's usual. You hear of it only when it's worse: from Natro, or here while this page is open.</p>
+      <ol id="commutes"></ol>
+      <form id="commute" class="plain-form" autocomplete="off">
+        <h3>Add a commute</h3>
+        <div class="line"><label for="c-origin">From</label><input id="c-origin" placeholder="Area, street or place" maxlength="200"></div>
+        <div class="line"><label for="c-destination">To</label><input id="c-destination" placeholder="Area, street or place" maxlength="200"></div>
+        <p id="c-stops" class="why" hidden></p>
+        <div class="line"><label for="c-at-is">Time</label>
+          <span class="pair"><select id="c-at-is"><option value="arrive">Be there by</option><option value="leave">Leave at</option></select>
+          <input id="c-at" type="time" value="10:00" required aria-label="Time of day"></span></div>
+        <div class="line"><label for="c-days">Days</label>
+          <select id="c-days"><option value="working">Working days, not holidays</option><option value="chosen">Chosen days</option></select></div>
+        <fieldset id="c-week" class="week" hidden><legend class="unseen">Days of the week</legend></fieldset>
+        <div class="line"><label for="c-worse">Warn when</label>
+          <span class="pair"><input id="c-worse" type="number" min="1" max="120" value="10" required> min worse than usual</span></div>
+        <div class="line"><label for="c-name">Name</label><input id="c-name" placeholder="Work" maxlength="60"></div>
+        <button type="submit" class="main">Save commute</button>
+      </form>
+    </div>
+
+    <div id="drives-view" class="view" hidden>
+      <h2>My drives</h2>
+      <div id="d-off">
+        <p class="lead">Record your drives and this map learns how fast your roads go, hour by hour. It stays off until you turn it on.</p>
+        <ul class="facts">
+          <li>Only your own GPS is used. The points are deleted as soon as a drive is matched to its roads.</li>
+          <li>What's kept, on this server only: each drive's time, the areas it began and ended in, and how fast each road went.</li>
+          <li>Nobody else sees your drives. How fast the roads went also helps predict other people's trips.</li>
+          <li>You can delete one drive, or everything, at any time.</li>
+        </ul>
+        <button type="button" id="d-on" class="main">Turn on recording</button>
+      </div>
+      <div id="d-state" hidden>
+        <button type="button" id="record" class="main">Start recording</button>
+        <p id="record-state" class="why">On your phone, start before you drive and keep the screen on. OwnTracks can record in the background instead.</p>
+        <section id="patterns" hidden aria-label="How the roads go by hour">
+          <div class="line"><label for="day">How the roads go</label>
+            <select id="day"><option value="working">Working days</option><option value="saturday">Saturdays</option><option value="sunday">Sundays</option><option value="holiday">Holidays</option></select></div>
+          <div id="hours" role="group" aria-label="Hour of the day"></div>
+          <p id="hour-says" class="why" role="status"></p>
+          <ul id="legend" aria-label="Colours on the map"></ul>
+        </section>
+        <h3>Recorded</h3>
+        <ol id="drives"></ol>
+        <details>
+          <summary>Record in the background with OwnTracks</summary>
+          <p class="why">Install OwnTracks on a phone that's on your Tailscale network. In its settings choose HTTP mode, put this address in, and set monitoring to Move while you drive:</p>
+          <p><code id="owntracks"></code></p>
+        </details>
+        <div class="ends"><button type="button" id="d-off-button" class="plain">Turn off recording</button>
+          <button type="button" id="d-forget" class="plain bad">Delete all my drives</button></div>
+      </div>
+    </div>
+    <p id="message" role="status"></p>
+    <footer>Places © OpenStreetMap contributors. Traffic from Mapbox.</footer>
+  </main>
+  <div id="map" role="region" aria-label="Map"></div>
+</body>
+</html>

@@ -1,0 +1,10 @@
+[Unit]
+Description=Natro Navigation learns each night
+
+[Timer]
+OnCalendar=*-*-* 04:10:00 Asia/Tbilisi
+RandomizedDelaySec=5m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

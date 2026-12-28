@@ -1,0 +1,8 @@
+#!/bin/sh
+# The only thing the "natro" user may do with Docker: run something inside the map engine, or restart it.
+# Rights over all of Docker would be as good as root. Owned by root, in /usr/local/sbin (deploy/README.md).
+case "$1 $2 $#" in
+  "exec natro-valhalla "* | "restart natro-valhalla 2") exec /usr/bin/docker "$@" ;;
+esac
+echo "Only for the map engine." >&2
+exit 1

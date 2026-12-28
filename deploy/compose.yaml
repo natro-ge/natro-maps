@@ -1,0 +1,24 @@
+# The map engine. Its data is built from data/valhalla/area.osm.pbf (scripts/build_data.py) the first time it starts.
+# From the project folder: docker compose -f deploy/compose.yaml up -d
+name: natro-navigation
+services:
+  valhalla:
+    image: ghcr.io/valhalla/valhalla-scripted@sha256:a570b2f9affe48824841211d90993be913864be77d387d11225fb0c7b5bab8de
+    container_name: natro-valhalla
+    # On a server: whoever owns data/valhalla, as "id -u":"id -g" (deploy/README.md).
+    user: "${VALHALLA_USER:-0:0}"
+    # Only this computer can reach it.
+    ports: ["127.0.0.1:8002:8002"]
+    volumes: ["../data/valhalla:/custom_files"]
+    environment:
+      server_threads: "${VALHALLA_THREADS:-4}"
+      # A new area.osm.pbf is built at the next start.
+      use_tiles_ignore_pbf: "False"
+      build_elevation: "False"
+    mem_limit: "${VALHALLA_MEMORY:-1500m}"
+    # Whatever else runs here goes first: for the processor, and when memory runs out this is stopped before the rest.
+    cpu_shares: 256
+    oom_score_adj: 500
+    # Its log can't fill the disk.
+    logging: {driver: json-file, options: {max-size: 10m, max-file: "2"}}
+    restart: unless-stopped
