@@ -16,7 +16,7 @@ export async function share(what, title) {
     return;
   }
   try { await navigator.clipboard.writeText(url); } catch { throw new Error("The link couldn't be copied. Allow the clipboard for this page."); }
-  tell(what.trip && !what.trip.origin ? "Link copied. It starts from wherever the person who opens it is." : "Link copied. Whoever opens it needs to be let in to this site.");
+  tell(what.trip && !what.trip.origin ? "Link copied. It starts from wherever the person who opens it is." : "Link copied. Whoever opens it signs in with Google first.");
 }
 
 /* What's on the map */
@@ -264,7 +264,7 @@ panel("drives", {
         return h("div", { class: "with-act" }, h("div", { class: "row" }, h("span", { class: "round" }, icon("car", 19)), h("span", { class: "two" }, h("b", {}, `${one.from} to ${one.to}`), h("small", {}, `${date}, ${clock(one.at)}. ${long(one.minutes)}${one.predicted_minutes === null ? "" : `, ${one.predicted_minutes} predicted`}, ${one.km} km`))),
           h("button", { type: "button", class: "plain-icon", "aria-label": `Delete the drive of ${date}, ${clock(one.at)}`, onclick: doing(() => change(() => call(`/api/drives/${one.id}`, null, { method: "DELETE" }))) }, icon("trash", 18)));
       }),
-      h("details", { class: "words" }, h("summary", {}, "Record in the background with OwnTracks"), h("p", { class: "soft" }, "Install OwnTracks on a phone that's on your Tailscale network. In its settings choose HTTP mode, put this address in, and set monitoring to Move while you drive:"),
+      app.setup.owntracks !== "" && h("details", { class: "words" }, h("summary", {}, "Record in the background with OwnTracks"), h("p", { class: "soft" }, "Install OwnTracks on a phone that's on your Tailscale network. In its settings choose HTTP mode, put this address in, and set monitoring to Move while you drive:"),
         h("code", {}, `${app.setup.owntracks || location.origin}/api/owntracks`)),
       h("div", { class: "texts" }, drives.on && h("button", { type: "button", class: "text", onclick: doing(async () => { await stopRecording(); await change(() => call("/api/drives", { on: false })); }) }, "Turn off recording"),
         h("button", { type: "button", class: "text bad", onclick: doing(async () => {
@@ -322,13 +322,38 @@ async function stopRecording() {
   saying(got.drives ? "Saved." : "That was too short to be a drive, so nothing was kept.");
 }
 
+/* Who's been here, for the owner: what they used, and a way to block them */
+let people = null, peopleFailed = "";
+panel("people", {
+  size: "full",
+  async enter() {
+    try { people = await call("/api/people"); peopleFailed = ""; } catch (e) { peopleFailed = e.message; }
+    redraw("people");
+  },
+  draw() {
+    if (peopleFailed) return [head("Who's using it"), h("p", { class: "wrong" }, peopleFailed)];
+    if (!people) return [head("Who's using it"), h("div", { class: "bones" }, h("span", { class: "bone tall" }), h("span", { class: "bone tall" }))];
+    const count = n => (n || 0).toLocaleString("en-US"), used = one => `${count(one.traffic)} traffic checks, ${count(one.sentences)} sentences`;
+    return [head("Who's using it", `Today, everyone together: ${count(people.today.traffic)} of ${count(people.most.traffic)} traffic checks, ${count(people.today.sentences)} sentences. Each person may use ${count(people.each.traffic)} and ${count(people.each.sentences)} a day.`),
+      people.people.map(one => {
+        const [date, time] = one.seen.split("T"), day = new Date(`${date}T12:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+        return h("div", { class: "with-act" }, h("div", { class: "row" }, h("span", { class: "round" }, icon("user", 19)), h("span", { class: "two" }, h("b", {}, one.you ? "You" : one.person),
+          h("small", {}, `${one.blocked ? "Blocked. " : ""}Last here ${day}, ${time.slice(0, 5)}`), h("small", {}, `Today: ${used(one.today)}`), h("small", {}, `30 days: ${used(one.month)}`))),
+          !one.you && h("button", { type: "button", class: `text${one.blocked ? "" : " bad"}`, "aria-label": `${one.blocked ? "Unblock" : "Block"} ${one.person}`, onclick: doing(async () => {
+            people = await call("/api/people", { person: one.person, blocked: !one.blocked });
+            redraw("people");
+          }) }, one.blocked ? "Unblock" : "Block"));
+      })];
+  },
+});
+
 /* Yours, and putting this on the home screen */
 let install = null;
 addEventListener("beforeinstallprompt", e => { e.preventDefault(); install = e; });
 addEventListener("appinstalled", () => { install = null; });
 export function you(at) {
   const apple = /iPhone|iPad/.test(navigator.userAgent) && !matchMedia("(display-mode: standalone)").matches;
-  menu(at, "", [app.setup.saves && ["star", "Saved places and trips", () => open("saved")], app.setup.drives && ["car", "My drives", () => open("drives")],
+  menu(at, "", [app.setup.saves && ["star", "Saved places and trips", () => open("saved")], app.setup.drives && ["car", "My drives", () => open("drives")], app.setup.people && ["user", "Who's using it", () => open("people")],
     (install || apple) && ["plus", "Put it on the home screen", () => install ? install.prompt() : tell("In Safari, tap Share, then Add to Home Screen.", { stay: true })],
     [theme.dark ? "sun" : "moon", theme.dark ? "Light colours" : "Dark colours", () => theme.set(theme.dark ? "light" : "dark")]], at);
 }

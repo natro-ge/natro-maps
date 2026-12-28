@@ -2,7 +2,7 @@
 
 ## Status (2026-12-28)
 
-**Milestones 1 to 5 are built, and it runs on the VPS** since 2026-12-28, at https://maps.natro.ge, where only you can sign in (Cloudflare Access), and for everyone on your Tailscale network. Natro there uses it too. The code is in the public repo `natro-ge/natro-maps`. `start.cmd` still starts it all on the PC. It was called Natro Traffic until then, and Natro Navigation for that day: `nav.natro.ge` still opens it.
+**Milestones 1 to 5 are built, and it runs on the VPS** since 2026-12-28, at https://maps.natro.ge, where anyone with a Google account can sign in (Cloudflare Access), with a day's limits for each and a way to block them (`usage.py`), and for everyone on your Tailscale network. Natro there uses it too. The code is in the public repo `natro-ge/natro-maps`. `start.cmd` still starts it all on the PC. It was called Natro Traffic until then, and Natro Navigation for that day: `nav.natro.ge` still opens it.
 
 Still open:
 - **How good Mapbox is here.** It has live traffic and sees the morning peak (checked late on 2026-12-25 and in the peak on Monday 2026-12-28). Not yet compared with Google Maps or your own drives.
@@ -106,6 +106,7 @@ Turn-by-turn driving is handed to Google Maps by link, as Natro does now. Mapbox
 | `natro_maps/planner.py` | Car, metro and bus, and park and ride, compared |
 | `natro_maps/watch.py`, `saved.py` | Saved commutes and heads-ups; each person's places and trips |
 | `natro_maps/history.py`, `learn.py` | GPS trips to road speeds to weekly patterns; those into the engine each night |
+| `natro_maps/usage.py` | How much each person uses, a day's limits, and whom the owner blocked |
 | `natro_maps/people.py`, `access.py` | Who is asking: by Tailscale, or by Cloudflare Access on the public address |
 | `natro_maps/connect.py`, `web.py`, `read.py`, `ask.py`, `page/` | Natro's connector; web API, sentence box and page |
 | `natro_maps/__main__.py`, `start.cmd` | Everything in one process; one click on Windows |

@@ -471,7 +471,7 @@ function draw() {
   if (problem) return [small && tabs(), pills(), h("div", { class: "words" }, h("p", { class: "wrong" }, problem), h("button", { type: "button", class: "side", onclick: plan }, "Try again"))];
   if (!way) return [small && tabs(), pills(), h("div", { class: "bones", role: "status", "aria-label": "Checking the roads" }, h("span", { class: "bone big" }), h("span", { class: "bone" }), h("span", { class: "bone tall" }), h("span", { class: "bone tall" }))];
   const notes = [];
-  if (mode === "car" && answer.traffic === "none") notes.push("Driving times are for empty roads: traffic isn't counted.");
+  if (mode === "car" && answer.traffic === "none") notes.push(answer.limited ? "You've used today's live traffic. Driving times are for empty roads until midnight." : "Driving times are for empty roads: traffic isn't counted.");
   if (mode === "car" && answer.traffic === "predicted") notes.push("Arrival goes by past traffic, not by what's on the road now.");
   if (mode === "car" && answer.traffic !== "none" && !answer.sure) notes.push("A slightly quicker drive may exist: the limit on traffic checks was reached.");
   const facts = way.facts.join(", "), acts = actions(way);

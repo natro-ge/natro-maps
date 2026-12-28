@@ -26,6 +26,7 @@ from natro_maps.history import MOST_POINTS, Fix
 from natro_maps.people import OWNER, who
 from natro_maps.places import CENTRE, plain
 from natro_maps.saved import NewPlace, NewTrip
+from natro_maps.usage import Limit
 from natro_maps.watch import NewCommute
 
 PORT = 8093
@@ -48,6 +49,11 @@ POLICY = "; ".join([
 
 class Said(BaseModel):
     text: str = Field(min_length=1, max_length=500)
+
+
+class Block(BaseModel):
+    person: str = Field(min_length=1, max_length=320)
+    blocked: bool
 
 
 class Switch(BaseModel):
@@ -77,28 +83,37 @@ class Fixes(BaseModel):
 
 
 def create(planner, reader=None, map_token=None, watch=None, history=None, owners=frozenset(), access=None, owntracks=None,
-           saved=None, buses=None, metro=None, now=lambda: datetime.now(ask.TBILISI)):
+           saved=None, buses=None, metro=None, usage=None, now=lambda: datetime.now(ask.TBILISI)):
     """planner: planner.Planner. watch: watch.Watch. history: history.History. owners: the owner's logins.
     access: access.Access, on the public address: nobody gets anything without its word. owntracks: the address for the
     OwnTracks app when it isn't the page's own, as the app can't sign in there. saved: saved.Saved. buses: buses.Buses,
-    or cities.Cities. metro: metro.Metro."""
+    or cities.Cities. metro: metro.Metro. usage: usage.Usage; without it nothing's counted and nobody's limited."""
     places, streets = planner.places, roads.Streets(planner.places, planner.engine)
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     say_problems(app)
 
     @app.middleware("http")
     async def guarded(request: Request, call_next):
+        if request.url.path == "/privacy":  # Google links to it from its sign-in: the one thing anyone may read
+            return answered(FileResponse(PAGE / "privacy.html"), "no-cache")
         if access:
             request.state.login = await run_in_threadpool(access.login, request.headers.get(access_header))
             if not request.state.login:
                 return problem(403, "forbidden", "Sign in first.")
+        person = who(request, owners)
+        if usage and usage.is_blocked(person):
+            return problem(403, "blocked", "This account can't use Natro Maps.")
         # The browser says who it is by itself, so another site open in it mustn't be able to ask.
         if request.url.path.startswith("/api/") and request.headers.get("sec-fetch-site") in ("cross-site", "same-site"):
             return problem(403, "forbidden", "Only this page can ask.")
-        answer = await call_next(request)
+        if usage and request.url.path.startswith("/api/") and usage.hurried(person):
+            return problem(429, "too_many", "That's a lot at once. Wait a minute and try again.")
         api = request.url.path.startswith("/api/")
         # Private: or else Cloudflare keeps the page's files, and tells browsers to keep them for four hours.
-        answer.headers["Cache-Control"] = "no-store" if api else "private, no-cache"
+        return answered(await call_next(request), "no-store" if api else "private, no-cache")
+
+    def answered(answer, kept):
+        answer.headers["Cache-Control"] = kept
         answer.headers["Content-Security-Policy"] = POLICY
         answer.headers["X-Content-Type-Options"] = "nosniff"
         # Mapbox needs the origin when its token is limited to some addresses.
@@ -111,15 +126,22 @@ def create(planner, reader=None, map_token=None, watch=None, history=None, owner
 
     @app.get("/api/setup")
     def setup(request: Request):
+        person = who(request, owners)
+        if usage:
+            usage.take(person, "opens")
         lines = sorted({place.line for place in places.all if place.category == "metro" and place.line})
-        return {"kinds": places.categories, "metro_lines": lines, "reads": reads(who(request, owners)),
+        return {"kinds": places.categories, "metro_lines": lines, "reads": reads(person),
                 "map_token": map_token, "transit": planner.transit is not None, "commutes": watch is not None,
-                "drives": history is not None, "owntracks": owntracks, "saves": saved is not None,
+                "drives": history is not None, "people": usage is not None and person == OWNER,
+                "owntracks": owntracks if person == OWNER or not owntracks else "", "saves": saved is not None,
                 "buses": buses is not None, "trains": bool(metro and planner.transit and metro.fresh())}
 
     def reads(person):
         """A Claude plan is its owner's only. With an API key, everyone's sentences are read."""
         return reader is not None and (person == OWNER or not getattr(reader, "owners_only", False))
+
+    def planner_of(request):
+        return usage.planner(planner, who(request, owners)) if usage else planner
 
     @app.get("/api/places")
     def find(q: str = "", lat: float = CENTRE[0], lng: float = CENTRE[1]):
@@ -208,6 +230,8 @@ def create(planner, reader=None, map_token=None, watch=None, history=None, owner
     def read(said: Said, request: Request):
         if not reads(who(request, owners)):
             raise Unavailable("Reading sentences needs Claude set up (README.md). Fill in the trip below.")
+        if usage:
+            usage.take(who(request, owners), "sentences")
         read = reader.read(said.text, places.categories, now())
 
         def looked_up(text):
@@ -222,10 +246,11 @@ def create(planner, reader=None, map_token=None, watch=None, history=None, owner
         return {**read, "places": {end: looked_up(read[end]) for end in ("origin", "destination")}}
 
     @app.post("/api/route")
-    def route(asked: ask.Asked):
-        query, moment = ask.query(places, asked), now()
-        found, shut = planner.find(query, moment), hours.Shut(query, moment)
+    def route(asked: ask.Asked, request: Request):
+        query, moment, mine = ask.query(places, asked), now(), planner_of(request)
+        found, shut = mine.find(query, moment), hours.Shut(query, moment)
         body = told_as(query, found, moment)
+        body["limited"] = mine.provider is None and planner.provider is not None
         body["ends"] = [[p.lng, p.lat] for p in (query.origin, query.destination)]
         options = found.car.options if found.car else ()
         with ThreadPoolExecutor(4) as side:
@@ -251,9 +276,9 @@ def create(planner, reader=None, map_token=None, watch=None, history=None, owner
         return body
 
     @app.post("/api/drive")
-    def drive(asked: Drive):
+    def drive(asked: Drive, request: Request):
         """More of one way by car: other roads for it, and how long it takes if one leaves earlier or later."""
-        provider, moment = planner.provider, now()
+        provider, moment = planner_of(request).provider, now()
         if provider is None:
             return {"others": [], "times": []}
         leave, arrive_by = ask.local(asked.leave_at), ask.local(asked.arrive_by)
@@ -282,12 +307,15 @@ def create(planner, reader=None, map_token=None, watch=None, history=None, owner
         return {"seconds": road.seconds, "legs": [leg / 60 for leg in road.legs], **roads.drawn(road, streets)}
 
     @app.post("/api/road")
-    def road(asked: Pulled):
+    def road(asked: Pulled, request: Request):
         """A drive by the road it was pulled to, or as it is now."""
         if planner.provider is None:
             raise Unavailable("Roads can't be chosen without live traffic: it needs a Mapbox token.")
+        provider = planner_of(request).provider
+        if provider is None:
+            raise Limit("That's all the live traffic for today. There's more after midnight.")
         arrive_by = ask.local(asked.arrive_by)
-        found = planner.provider.road(asked.points, [(one.after, one) for one in asked.by if one.after < len(asked.points)],
+        found = provider.road(asked.points, [(one.after, one) for one in asked.by if one.after < len(asked.points)],
                                       depart_at=None if arrive_by else ask.local(asked.leave_at), arrive_by=arrive_by)
         if not found:
             raise TrafficError("There's no road through there. Try a spot nearer to one.")
@@ -296,14 +324,34 @@ def create(planner, reader=None, map_token=None, watch=None, history=None, owner
     if watch:
         commutes_of(app, planner, watch, owners)
     if history:
-        drives_of(app, history, owners)
+        drives_of(app, history, owners, usage)
     if saved:
         saved_of(app, saved, owners)
     if buses:
         buses_of(app, buses, planner)
+    if usage:
+        people_of(app, usage, owners)
     app.mount("/", StaticFiles(directory=PAGE))
     app.add_middleware(GZipMiddleware, minimum_size=2000)  # the lines on the map are long
     return app
+
+
+def people_of(app, usage, owners):
+    """Who's been here, for the owner only."""
+    def owner(request):
+        if who(request, owners) != OWNER:
+            raise TrafficError("Only the owner can see that.")
+
+    @app.get("/api/people")
+    def people(request: Request):
+        owner(request)
+        return usage.people()
+
+    @app.post("/api/people")
+    def block(asked: Block, request: Request):
+        owner(request)
+        usage.block(asked.person, asked.blocked)
+        return usage.people()
 
 
 def saved_of(app, saved, owners):
@@ -381,7 +429,7 @@ def commutes_of(app, planner, watch, owners):
         return watch.since(who(request, owners), since)
 
 
-def drives_of(app, history, owners):
+def drives_of(app, history, owners, usage=None):
     def state(person):
         return {"on": history.is_on(person), "drives": history.drives(person), "hours": history.hours(person),
                 "waiting": history.waiting(person)}
@@ -411,6 +459,8 @@ def drives_of(app, history, owners):
     @app.post("/api/drives/points")
     def points(fixes: Fixes, request: Request):
         person = who(request, owners)
+        if usage and fixes.points:
+            usage.take(person, "points", len(fixes.points))
         kept = history.add(person, fixes.points)
         return {"kept": kept, "drives": history.settle(person, finished=True) if fixes.done else 0}
 

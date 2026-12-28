@@ -46,7 +46,7 @@ def test_the_page_and_what_it_needs():
                                                                  "fonts/figtree.woff2", "fonts/noto-sans-georgian.woff2"))
     setup = app.get("/api/setup").json()
     assert setup == {"kinds": ["metro", "pharmacy"], "metro_lines": ["First (1)", "Second (2)"], "reads": False,
-                     "map_token": "pk.public", "transit": False, "commutes": False, "drives": False, "owntracks": None,
+                     "map_token": "pk.public", "transit": False, "commutes": False, "drives": False, "people": False, "owntracks": None,
                      "saves": False, "buses": False, "trains": False}
     assert app.get("/api/places", params={"q": "rust"}).json()["places"][0]["name"] == "Rustavi"
 

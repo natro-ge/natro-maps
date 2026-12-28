@@ -69,11 +69,13 @@ Everyone on your Tailscale network can open it; each sees their own saved places
 
 `https://maps.natro.ge` (and `nav.natro.ge`, its first name, in the same Access application) goes through the server's Cloudflare tunnel, with Cloudflare Access signing people in. It has a port of its own (8094) that answers only a request with Access's signed token, so a mistake in Cloudflare's settings closes it and doesn't open it. In this order:
 
-1. Cloudflare, Zero Trust, Access controls: a policy for who may come in (now: members of the Cloudflare account), and a self-hosted application for the address with that policy.
+1. Cloudflare, Zero Trust, Access controls: a policy for who may come in (now: anyone who signs in with Google, see below), and a self-hosted application for the address with that policy.
 2. In `.env`: `NATRO_MAPS_ACCESS_TEAM` (`<team>.cloudflareaccess.com`), `NATRO_MAPS_ACCESS_AUD` (the application's AUD tag, under Additional settings), and `NATRO_MAPS_OWNTRACKS` (the Tailscale https address, as OwnTracks can't sign in). Restart, and `curl -i http://127.0.0.1:8094/` must say 403.
 3. Networking, Tunnels, the tunnel, Routes: the address to `http://127.0.0.1:8094`. Never to 8093, which takes whoever has no Tailscale name for the owner.
 
-To let a friend in, add One-time PIN under Integrations, Identity providers, and their email to the policy. They get their own saved places, warnings and drives. The owner is whoever signs in with the email of the server's Tailscale account (or `NATRO_MAPS_OWNER`).
+**Anyone with a Google account:** in Google Cloud, a project with an OAuth consent screen (External, published: in testing only listed people get in) and an OAuth client of the kind Web application, with the origin `https://<team>.cloudflareaccess.com` and the redirect `https://<team>.cloudflareaccess.com/cdn-cgi/access/callback`. In Cloudflare, Integrations, Identity providers: Google, with that client's ID and secret. Then in the Access application, Google as its only way to sign in, with instant authentication, and a policy that allows everyone. The program must have its limits (`natro_maps/usage.py`) before that policy is opened.
+
+Everyone gets their own saved places, warnings and drives. Whoever signs in is listed under your own button, Who's using it, with what they used and a way to block them. A day's limits are at the top of `usage.py`: live traffic and sentences for each person, and for all of them together. The owner is whoever signs in with the email of the server's Tailscale account (or `NATRO_MAPS_OWNER`).
 
 ## 6. Natro
 

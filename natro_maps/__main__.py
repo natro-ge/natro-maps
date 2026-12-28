@@ -31,6 +31,7 @@ from natro_maps.planner import Planner
 from natro_maps.read import reader_from_env
 from natro_maps.saved import Saved
 from natro_maps.transit import Transit
+from natro_maps.usage import Usage
 from natro_maps.watch import Commutes, Watch
 
 
@@ -55,7 +56,8 @@ def main():
     # The page draws the roads. Natro and the commutes only need the times.
     planner = Planner(places, engine, Mapbox.from_env(), transit)
     drawing = Planner(places, engine, Mapbox.from_env(draw=True), transit, shown=web.SHOWN)
-    watch, history = Watch(planner, Commutes()), History(engine, places)
+    usage = Usage()
+    watch, history = Watch(planner, Commutes(), usage=usage), History(engine, places)
     public = os.environ.get("MAPBOX_TOKEN", "")
     parts = (drawing, reader_from_env(), public if public.startswith("pk.") else None, watch, history, owners())
     # One for both pages, so whatever's looked at is fetched once.
@@ -76,16 +78,16 @@ def main():
         for one in cities:
             one.changed = with_times
         with_times(None)
-    apps = [(web.create(*parts, saved=saved, buses=buses, metro=metro), page)]
+    apps = [(web.create(*parts, saved=saved, buses=buses, metro=metro, usage=usage), page)]
     if access:
         apps.append((web.create(*parts, access, os.environ.get("NATRO_MAPS_OWNTRACKS"), saved,
-                                buses, metro), access_port))
+                                buses, metro, usage), access_port))
     if token := os.environ.get("NATRO_MAPS_TOKEN"):
-        apps.append((connect.create(planner, token, watch, buses=buses), connector))
+        apps.append((connect.create(planner, token, watch, buses=buses, usage=usage), connector))
     else:
         print("No NATRO_MAPS_TOKEN in .env: Natro can't ask.")
     stop = threading.Event()
-    for work in ([watch] if planner.provider else []) + [history] + [one for one in (*cities, passes, metro) if one]:
+    for work in ([watch] if planner.provider else []) + [history, usage] + [one for one in (*cities, passes, metro) if one]:
         threading.Thread(target=work.run, args=(stop,), daemon=True).start()
     print(f"Natro Maps is at http://127.0.0.1:{page}", flush=True)
     try:
@@ -94,6 +96,7 @@ def main():
         pass
     finally:
         stop.set()
+        usage.save()
 
 
 def taken(port):

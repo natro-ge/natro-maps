@@ -113,8 +113,8 @@ class Commutes:
 class Watch:
     """Looks at each commute before it's time to leave. told: the heads-ups, in memory only."""
 
-    def __init__(self, planner, commutes, now=lambda: datetime.now(days.TBILISI)):
-        self.planner, self.commutes, self.now = planner, commutes, now
+    def __init__(self, planner, commutes, now=lambda: datetime.now(days.TBILISI), usage=None):
+        self.usage, self.planner, self.commutes, self.now = usage, planner, commutes, now
         self.heads_ups, self.lock = [], threading.Lock()
         self.next, self.done = {}, {}  # by commute: when to look again; the day it was told on
         self.engine_seconds = {}
@@ -129,6 +129,8 @@ class Watch:
     def tick(self):
         now = self.now()
         for one in list(self.commutes.all):
+            if self.usage and self.usage.is_blocked(one.person):
+                continue
             if not one.on or not one.goes_on(now.date()) or self.done.get(one.id) == now.date():
                 continue
             if self.next.get(one.id, now) > now:
@@ -181,7 +183,8 @@ class Watch:
 
     def compare(self, one, moment, now):
         """The drive now against the usual one, and what's quicker; None when Mapbox doesn't say what's usual."""
-        found = self.planner.find(self._query(one, moment, now), now).car
+        planner = self.usage.planner(self.planner, one.person) if self.usage else self.planner
+        found = planner.find(self._query(one, moment, now), now).car
         best = found.options[0]
         if not best.live or best.live.typical is None:
             return None
@@ -189,7 +192,7 @@ class Watch:
         quicker = None
         if late >= one.worse_by_minutes * 60 and self.planner.transit:
             try:
-                ways = self.planner.find(self._query(one, moment, now, modes=("transit", "park_ride")), now).ways
+                ways = planner.find(self._query(one, moment, now, modes=("transit", "park_ride")), now).ways
                 quicker = next((way for way in ways if way.seconds + 120 < best.seconds + found.stay_seconds), None)
             except TrafficError:
                 pass

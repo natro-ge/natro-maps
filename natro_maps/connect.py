@@ -20,9 +20,9 @@ class Refused(Exception):
     pass
 
 
-def create(planner, token, watch=None, now=lambda: datetime.now(ask.TBILISI), buses=None):
+def create(planner, token, watch=None, now=lambda: datetime.now(ask.TBILISI), buses=None, usage=None):
     """planner: planner.Planner. watch: watch.Watch, or None without commutes. buses: buses.Buses, or None without its
-    key."""
+    key. usage: usage.Usage, to count what she asks as the owner's."""
     if not token:
         raise ValueError("The connector needs a token.")
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
@@ -45,7 +45,8 @@ def create(planner, token, watch=None, now=lambda: datetime.now(ask.TBILISI), bu
     @app.post("/connect/v1/route", dependencies=[Depends(allowed)])
     def route(asked: ask.Asked):
         query, moment = ask.query(planner.places, asked), now()
-        return told_as(query, planner.find(query, moment), moment)
+        mine = usage.planner(planner, OWNER) if usage else planner
+        return told_as(query, mine.find(query, moment), moment)
 
     @app.post("/connect/v1/buses", dependencies=[Depends(allowed)])
     def city_buses(asked: bus_ask.AskedBuses):

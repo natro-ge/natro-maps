@@ -61,3 +61,10 @@ def test_both_settings_or_neither(monkeypatch):
     monkeypatch.setenv("NATRO_MAPS_ACCESS_TEAM", TEAM)
     with pytest.raises(SystemExit):
         Access.from_env()
+
+
+def test_anyone_may_read_the_privacy_page():
+    app = client(access=ACCESS)
+    page = app.get("/privacy")
+    assert page.status_code == 200 and "contact@natro.ge" in page.text and "content-security-policy" in page.headers
+    assert all(app.get(path).status_code == 403 for path in ("/privacy.html", "/privacy/", "/privacy/../api/setup", "//privacy"))
