@@ -117,7 +117,7 @@ input.pill { width: 214px; padding: 0 9px 0 12px; }
 select option { background: var(--p); color: var(--ink); font-weight: 400; }
 
 @media (hover: hover) {
-  .row:is(button, li):hover, .pick:not(:disabled):hover, .plain-icon:hover, .quiet:hover, .side:hover, .clocks button:hover, .text:hover, .pill:hover, .menu button:hover, #chips button:hover, #corner button:hover, #tools button:hover, .add:hover { background: var(--hi); }
+  .row:is(button, li):hover, .pick:not(:disabled):hover, .plain-icon:hover, .quiet:hover, .side:hover, .clocks button:hover, .text:hover, .pill:hover, .menu button:hover, #chips button:hover, #corner button:hover, #tools button:not([aria-pressed=true]):hover, #north:hover, .add:hover { background: var(--hi); }
   .main:hover, .directions:hover { background: color-mix(in oklab, var(--acc) 88%, var(--ink)); }
 }
 .main:active, .directions:active, .side:active, .quiet:active { transform: scale(.98); }
@@ -273,13 +273,15 @@ code { display: block; margin-top: 8px; font: 13px/1.5 ui-monospace, monospace; 
 #chips button { flex: none; display: flex; align-items: center; gap: 7px; height: 40px; padding: 0 14px 0 11px; border-radius: 20px; background: var(--p); box-shadow: var(--lift); font-weight: 600; font-size: 14px; pointer-events: auto; }
 #chips button:last-child { padding: 0 11px; }
 #chips .of-bus svg { color: var(--bus); } #chips .of-metro svg { color: var(--red); }
-body:not([data-panel=home], [data-panel=kind], [data-panel=place]) #chips, .starting :is(#chips, #layers, #corner, #tools) { visibility: hidden; }
+body:not([data-panel=home], [data-panel=kind], [data-panel=place]) #chips, .starting :is(#chips, #layers, #corner, #tools, #north) { visibility: hidden; }
 #corner, #tools { position: fixed; z-index: 2; right: var(--gap); display: flex; gap: 8px; }
 #corner { top: var(--gap); }
 #tools { bottom: 36px; flex-direction: column; }
 #corner button, #tools button { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: var(--p); }
-#corner button, #measure, #locate, #tools div { border-radius: 12px; box-shadow: var(--lift); }
+#corner button, #three, #measure, #locate, #tools div { border-radius: 12px; box-shadow: var(--lift); }
 #tools [aria-pressed=true] { background: var(--acc); color: var(--on); }
+#three { font-weight: 700; font-size: 15px; }
+#north { position: fixed; z-index: 2; right: var(--gap); top: calc(var(--gap) + 54px); display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--p); box-shadow: var(--lift); }
 #in { border-radius: 12px 12px 0 0 !important; } #out { border-radius: 0 0 12px 12px !important; }
 #layers { position: fixed; z-index: 2; left: var(--gap); bottom: var(--gap); width: 78px; height: 78px; padding: 3px; border-radius: 16px; background: var(--p); box-shadow: var(--lift); transition: left .2s var(--ease); }
 .tall #layers { left: calc(var(--card) + 2 * var(--gap)); }
@@ -422,23 +424,28 @@ button.train { --bus: var(--red); border-color: var(--bus); background: var(--p)
   .beside { flex-direction: column; }
   #chips { left: 0; right: 0; top: calc(66px + env(safe-area-inset-top)); padding: 6px 12px 10px; }
   #corner, #tools div { display: none; }
+  #north { right: auto; left: 12px; top: calc(122px + env(safe-area-inset-top)); }
   #layers, #tools { right: 12px; transition: opacity .15s; }
   .measuring { --up: 84px; }  /* over the ruler's words */
   #tools { bottom: calc(var(--clear) + 14px + var(--up, 0px)); }
   .stop .about, .stop .about .text, .stop .stay select { min-height: 38px; height: 38px; }
   .trip .title { gap: 10px; }
   .trip .title:has([data-key=whole]) .pill svg { display: none; }
-  #layers, .tall #layers { left: auto; bottom: calc(var(--clear) + 126px + var(--up, 0px)); width: 48px; height: 48px; border-radius: 14px; }
+  #layers, .tall #layers { left: auto; bottom: calc(var(--clear) + 182px + var(--up, 0px)); width: 48px; height: 48px; border-radius: 14px; }
   #layers img, #layers b { display: none; }
   #layers img:not([hidden]) + svg, #layers svg { display: block; left: 11px; top: 11px; }
-  #tools :is(#measure, #locate) { width: 48px; height: 48px; border-radius: 14px; }
-  .covered :is(#layers, #tools, #chips) { opacity: 0; pointer-events: none; }
+  #tools :is(#three, #measure, #locate) { width: 48px; height: 48px; border-radius: 14px; }
+  .covered :is(#layers, #tools, #chips, #north) { opacity: 0; pointer-events: none; }
   #layers-panel { left: 12px; right: 12px; width: auto; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 7; }
   .mapboxgl-ctrl-bottom-right { bottom: var(--clear); right: auto; left: 8px; flex-direction: row-reverse; }
   #ruler { left: 12px; right: 12px; bottom: calc(var(--clear) + 12px); transform: none; white-space: normal; }
   #told { bottom: auto; top: calc(78px + env(safe-area-inset-top)); width: max-content; }
   #news { top: calc(76px + env(safe-area-inset-top)); }
   .map-note { left: 24px; top: 25%; }
+}
+@media (max-width: 799.98px) and (max-height: 700px) {  /* over an open sheet there's no room for all four */
+  body:not([data-panel=home], .measuring) #measure { display: none; }
+  body:not([data-panel=home], .measuring) #layers { bottom: calc(var(--clear) + 126px + var(--up, 0px)); }
 }
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }

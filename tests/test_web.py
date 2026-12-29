@@ -40,7 +40,9 @@ def reader(text=None, asked=None, stop="end_turn", status=200):
 def test_the_page_and_what_it_needs():
     app = client(map_token="pk.public")
     page = app.get("/")
-    assert page.status_code == 200 and "frame-ancestors 'none'" in page.headers["content-security-policy"]
+    policy = page.headers["content-security-policy"]
+    assert page.status_code == 200 and "frame-ancestors 'none'" in policy
+    assert " 'wasm-unsafe-eval'" in policy and " 'unsafe-eval'" not in policy  # the 3D landmarks, and nothing more
     assert all(app.get(f"/{file}").status_code == 200 for file in ("main.js", "core.js", "map.js", "find.js", "places.js", "trip.js", "extras.js", "buses.js", "moving.js", "trains.js", "tiles.js", "theme.js", "style.css",
                                                                  "app.webmanifest", "icons/192.png", "icons/512.png", "icons/180.png", "icon.svg",
                                                                  "fonts/figtree.woff2", "fonts/noto-sans-georgian.woff2"))

@@ -1,7 +1,7 @@
 /* Puts the page together: the buttons around the map, the phone's sheet, the keys, and what's needed to begin. */
 import { $, app, call, close, closeMenu, h, icon, kindIcon, menu, open, start, store, tell, top, wide } from "./core.js";
 import { finding, many, NAMED, pointOf, stopFinding } from "./find.js";
-import { findMe, map, sheetTop, startMap } from "./map.js";
+import { faceNorth, findMe, look, looks, map, sheetTop, startMap } from "./map.js";
 import { openPlace } from "./places.js";
 import { reopen } from "./trip.js";
 import "./buses.js";
@@ -22,8 +22,23 @@ $("locate").addEventListener("click", findMe);
 $("measure").addEventListener("click", () => measuring() ? stopMeasuring() : measure());
 $("in").addEventListener("click", () => map?.zoomIn());
 $("out").addEventListener("click", () => map?.zoomOut());
+$("three").addEventListener("click", () => {
+  if (!map) return;
+  look("hills", !looks.hills);
+  $("three").setAttribute("aria-pressed", String(looks.hills));
+  if (!looks.hills || store.get("turned")) return;
+  store.set("turned", true);
+  tell(matchMedia("(pointer: fine)").matches ? "Drag with the right mouse button to look around." : "Turn the map with two fingers. Slide both up or down to tilt it.");
+});
+$("north").addEventListener("click", () => faceNorth());
+function needle() {
+  const turn = map.getBearing();
+  $("north").hidden = Math.abs(turn) < 1;
+  $("north").firstChild.style.transform = `rotate(${-turn}deg)`;
+}
 $("layers").addEventListener("click", () => toggleLayers());
 for (const [id, name] of [["you", "user"], ["measure", "ruler"], ["locate", "locate"], ["in", "plus"], ["out", "minus"]]) $(id).append(icon(name));
+$("north").append(icon("north", 30));
 const shade = () => $("light").replaceChildren(icon(theme.dark ? "sun" : "moon"));
 addEventListener("theme", shade);
 shade();
@@ -110,7 +125,10 @@ async function begin() {
   startMap();
   startMoving();
   chips();
-  $("layers").hidden = !map;
+  $("layers").hidden = $("three").hidden = !map;
+  $("three").setAttribute("aria-pressed", String(looks.hills));
+  map?.on("rotate", needle);
+  if (map) needle();
   const [saved, commutes] = await Promise.all([app.setup.saves ? call("/api/saved").catch(() => null) : null, app.setup.commutes ? call("/api/commutes").catch(() => null) : null]);
   if (saved) app.saved = saved;
   if (commutes) app.commutes = commutes.commutes;

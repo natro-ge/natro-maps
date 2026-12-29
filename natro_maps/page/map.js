@@ -3,7 +3,7 @@ import { $, app, h, icon, store, tell, wide } from "./core.js";
 
 export let map = null;
 let drawn = false;  // the style is in, so layers can be added
-export const looks = { sat: store.get("satellite", false), traffic: store.get("traffic", false), speeds: store.get("speeds", false), trains: store.get("trains", false) };
+export const looks = { sat: store.get("satellite", false), traffic: store.get("traffic", false), speeds: store.get("speeds", false), trains: store.get("trains", false), hills: store.get("hills", false) };
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 const EMPTY = { type: "FeatureCollection", features: [] };
 const data = {};  // what each source holds, kept because changing the style throws the sources away
@@ -90,38 +90,46 @@ async function style() {
   }
   return said;
 }
-const config = () => looks.sat ? {} : { config: { basemap: { lightPreset: theme.dark ? "night" : "day", show3dObjects: false } } };
+const config = () => looks.sat ? {} : { config: { basemap: { lightPreset: theme.dark ? "night" : "day", show3dObjects: looks.hills } } };
 
 export function startMap() {
   const note = text => $("map").replaceChildren(h("p", { class: "map-note" }, text));
   if (!app.setup.map_token) return note("The map needs a public Mapbox token (pk.) in .env. Searches and times still work.");
   if (!window.mapboxgl) return note("The map didn't load. Check the connection and reload. Searches and times still work.");
   mapboxgl.accessToken = app.setup.map_token;
-  const seen = store.get("view", { center: [44.80, 41.712], zoom: 12 });
+  const { center, zoom, pitch = 0, bearing = 0 } = store.get("view", { center: [44.80, 41.712], zoom: 12 });
   try {
-    map = new mapboxgl.Map({ container: "map", style: "mapbox://styles/mapbox/standard", ...(looks.sat ? {} : config()), ...seen, minZoom: 7,
-      attributionControl: false, logoPosition: "bottom-right", dragRotate: false, pitchWithRotate: false, touchPitch: false });
+    map = new mapboxgl.Map({ container: "map", style: "mapbox://styles/mapbox/standard", ...(looks.sat ? {} : config()), center, zoom, ...(looks.hills && { pitch, bearing }), minZoom: 7, maxPitch: 80,
+      attributionControl: false, logoPosition: "bottom-right", dragRotate: false, touchPitch: false });
   } catch {
     map = null;
     return note("This browser can't draw the map. Searches and times still work.");
   }
-  map.touchZoomRotate.disableRotation();
-  map.keyboard.disableRotation();
+  turnable(looks.hills);
+  last = { center: map.getCenter(), zoom };
   map.addControl(new mapboxgl.AttributionControl({ compact: true }), "bottom-right");
-  me = new mapboxgl.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: true, showUserHeading: true, fitBoundsOptions: { maxZoom: 15 } });
+  me = new mapboxgl.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: true, showUserHeading: true, fitBoundsOptions: { maxZoom: 15, get pitch() { return tilted().pitch; } } });
   map.addControl(me);
   me.on("error", () => tell("Your location isn't available. Allow it for this page and try again.", { bad: true }));
   me.on("geolocate", e => { here = { lng: e.coords.longitude, lat: e.coords.latitude }; });
   map.on("style.load", dress);
   map.on("moveend", () => {
     const { lng, lat } = map.getCenter();
-    store.set("view", { center: [lng, lat], zoom: map.getZoom() });
+    store.set("view", { center: [lng, lat], zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() });
+    settled();
     declutter();
+    // Turned or tilted, it's still the same part of the map.
+    const from = map.project(last.center), to = map.project([lng, lat]);
+    if (Math.hypot(from.x - to.x, from.y - to.y) < 24 && Math.abs(last.zoom - map.getZoom()) < 0.1) return;
+    last = { center: { lng, lat }, zoom: map.getZoom() };
     dispatchEvent(new Event("moved"));
   });
   map.on("click", clicked);
   pulls();
-  map.on("contextmenu", e => { e.preventDefault(); asked(e.lngLat, e.originalEvent); });
+  let swung = false;  // the right button turned the map: it wasn't a click
+  map.on("mousedown", () => { swung = false; });
+  for (const how of ["rotatestart", "pitchstart"]) map.on(how, () => { swung = true; });
+  map.on("contextmenu", e => { e.preventDefault(); if (!swung) asked(e.lngLat, e.originalEvent); });
   longPress();
   for (const id of CLICKED) {
     map.on("mouseenter", id, () => { map.getCanvas().style.cursor = "pointer"; });
@@ -129,6 +137,7 @@ export function startMap() {
   }
   addEventListener("theme", () => {
     if (drawn && !looks.sat) map.setConfigProperty("basemap", "lightPreset", theme.dark ? "night" : "day");
+    if (map.getLayer("hill-shade")) for (const [name, to] of Object.entries(shades())) map.setPaintProperty("hill-shade", name, to);
     dispatchEvent(new Event("paint"));
   });
   if (looks.sat) wear();
@@ -147,12 +156,13 @@ function dress() {
     paint: { "line-width": wide, "line-offset": width(0.6, 3), "line-emissive-strength": 1, "line-opacity": ["match", ["get", "congestion"], "low", 0.65, 0.95],
       "line-color": ["match", ["get", "congestion"], "low", "#4dbb7c", "moderate", "#f29d1f", "heavy", "#e0453a", "severe", "#94201c", "rgba(0,0,0,0)"] } });
   for (const [id, source, type, paint, layout = {}, filter = null, minzoom = 0] of LAYERS) {
-    if (!map.getSource(source)) map.addSource(source, { type: "geojson", data: data[source] || EMPTY, tolerance: 0 });
+    if (!map.getSource(source)) map.addSource(source, { type: "geojson", data: data[source] || EMPTY, tolerance: 0, lineMetrics: type === "line" });
     // Our colours stay as they are at night: Standard would dim them with its lights.
     const lit = type === "symbol" ? { "text-emissive-strength": 1, "icon-emissive-strength": 1 } : { [`${type}-emissive-strength`]: 1 };
     add({ id, type, source, paint: { ...paint, ...lit }, layout, minzoom, ...(filter && { filter }) });
   }
   drawn = true;
+  if (looks.hills) raise();
   for (const id of signs.keys()) hang(id);  // the last style took them with it
   if (!looks.sat) map.setConfigProperty("basemap", "lightPreset", theme.dark ? "night" : "day");
 }
@@ -172,8 +182,55 @@ export function look(name, to) {
   store.set({ sat: "satellite" }[name] || name, to);
   if (!map) return;
   if (name === "sat") wear();
+  if (name === "hills") tilt();
   if (name in TRAFFIC && drawn) map.setLayoutProperty(name, "visibility", to ? "visible" : "none");
   dispatchEvent(new Event("looks"));
+}
+
+/* 3D: the map tilted, on its hills and with its buildings. Flat, it can't be turned. */
+const TILT = 60, THROUGH = ["metro", "bus-line", "others", "chosen", "walks"];
+let goal = null, last = null;  // the tilt it's on its way to. Where it was when that was last told
+const tilted = () => looks.hills ? { pitch: goal ?? map.getPitch(), bearing: map.getBearing() } : { pitch: 0, bearing: 0 };
+function turnable(to) {
+  for (const one of [map.dragRotate, map.touchPitch]) to ? one.enable() : one.disable();
+  for (const one of [map.touchZoomRotate, map.keyboard]) to ? one.enableRotation() : one.disableRotation();
+}
+function tilt() {
+  turnable(looks.hills);
+  if (looks.hills && drawn) raise();
+  map.stop();
+  goal = looks.hills ? TILT : 0;
+  map.easeTo({ pitch: goal, ...(!looks.hills && { bearing: 0 }), duration: still.matches ? 0 : 900 });
+}
+function settled() {
+  goal = null;
+  if (looks.hills || !drawn || !map.getSource("hills")) return;
+  if (map.getPitch() > 0.5) return void map.easeTo({ pitch: 0, bearing: 0, duration: still.matches ? 0 : 300 });  // something stopped it halfway
+  lower();
+}
+export const faceNorth = () => map.easeTo({ bearing: 0, duration: still.matches ? 0 : 500 });
+const shades = () => theme.dark ? { "hillshade-shadow-color": "#04070c", "hillshade-highlight-color": "rgba(150, 185, 225, .75)", "hillshade-accent-color": "#0b121b", "hillshade-emissive-strength": 1 }
+  : { "hillshade-shadow-color": "#2f5a3a", "hillshade-highlight-color": "rgba(255, 255, 255, .35)", "hillshade-accent-color": "#3f6b45", "hillshade-emissive-strength": 0 };
+/* Standard has hills of its own, but they go flat as one comes near. These are as high as they are. */
+function raise() {
+  if (map.getSource("hills")) return;
+  map.addSource("hills", { type: "raster-dem", url: "mapbox://mapbox.mapbox-terrain-dem-v1", tileSize: 512, maxzoom: 14 });
+  map.setTerrain({ source: "hills", exaggeration: 1 });
+  if (looks.sat) return;  // the pictures have their own shadows, and their buildings lie flat
+  map.addLayer({ id: "hill-shade", type: "hillshade", source: "hills", slot: "bottom", paint: { "hillshade-exaggeration": 0.5, "hillshade-illumination-anchor": "map", ...shades() } });
+  // Lines lie on the ground, behind the buildings. One more just over each of them shows faintly through what's in front.
+  for (const id of THROUGH) {
+    const [, source, type, paint, layout, filter] = LAYERS.find(one => one[0] === id);
+    map.addLayer({ id: `${id}-through`, type, source, slot: "middle", layout: { ...layout, "line-z-offset": 1.5, "line-elevation-reference": "ground" },
+      paint: { ...paint, "line-occlusion-opacity": 0.4, "line-emissive-strength": 1 }, ...(filter && { filter }) });
+  }
+  map.setConfigProperty("basemap", "show3dObjects", true);
+}
+function lower() {
+  for (const id of ["hill-shade", ...THROUGH.map(id => `${id}-through`)]) if (map.getLayer(id)) map.removeLayer(id);
+  map.setTerrain();
+  map.removeSource("hills");
+  if (!looks.sat) map.setConfigProperty("basemap", "show3dObjects", false);
 }
 
 /* A click: on something of ours, on something the map names, or on nothing. */
@@ -271,9 +328,16 @@ export function fit(spots, maxZoom = 15.5) {
   if (!map || !spots.length) return;
   const bounds = new mapboxgl.LngLatBounds();
   spots.forEach(at => bounds.extend(at));
-  map.fitBounds(bounds, { padding: room(), maxZoom, duration: still.matches ? 0 : 700 });
+  map.fitBounds(bounds, { padding: room(), maxZoom, ...tilted(), duration: still.matches ? 0 : 700 });
 }
 export const flyTo = (at, zoom = 15.5) => fit([at], Math.max(zoom, Math.min(map?.getZoom() ?? 0, 17)));
+/* The part of the map one looks at. Tilted, it shows as far as the horizon: then it's what a flat one would show there. */
+export function seen() {
+  if (!looks.hills) { const box = map.getBounds(); return { south: box.getSouth(), west: box.getWest(), north: box.getNorth(), east: box.getEast() }; }
+  const { lng, lat } = map.getCenter(), { clientWidth, clientHeight } = map.getContainer(), pixel = 360 / (512 * 2 ** map.getZoom());
+  const across = clientWidth / 2 * pixel, up = clientHeight / 2 * pixel * Math.cos(lat * Math.PI / 180);
+  return { south: lat - up, west: lng - across, north: lat + up, east: lng + across };
+}
 export const centre = () => map ? map.getCenter() : { lat: 41.697, lng: 44.799 };
 
 /* Pins and tags: real buttons over the map. group: all of one kind go together. */

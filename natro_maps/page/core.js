@@ -53,6 +53,7 @@ const ICONS = {
   down: '<path d="M6.5 9.500L12 15l5.5-5.5"/>', right: '<path d="M9.5 6.500L15 12l-5.5 5.5"/>', back: '<path d="M14.5 6.500L9 12l5.5 5.5"/>',
   left: '<path d="M18 20v-7a3 3 0 0 0-3-3H6M10 5.500L5.5 10l4.5 4.500"/>', rightward: '<path d="M6 20v-7a3 3 0 0 1 3-3h9M14 5.500l4.5 4.500-4.5 4.500"/>',
   ahead: '<path d="M12 20V5M6.5 10.500L12 5l5.5 5.500"/>', round: '<path d="M12 21v-4"/><circle cx="12" cy="11.5" r="5.5"/><path d="M15.900 7.600L20 3.500M16.500 3.500H20V7"/>',
+  north: '<path d="M12 3l4 9H8z" fill="var(--red)" stroke="none"/><path d="M8 12h8l-4 9z" fill="var(--alt)" stroke="none"/>',
   tick: '<path d="M5 12.500l4.500 4.500L19 7.500" stroke-width="2.600"/>',
   flag: '<path d="M6 21V4M6 5h11.500l-2.500 4 2.500 4H6"/>',
   user: '<circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20.500c1-4 4-6 7.5-6s6.5 2 7.5 6"/>',

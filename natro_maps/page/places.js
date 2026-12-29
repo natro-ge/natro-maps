@@ -1,7 +1,7 @@
 /* The panels about places: the first one, a place, a kind of place on the map, how far one gets, and what's saved. */
 import { $, app, call, capital, close, doing, h, hasIcon, icon, kindIcon, kindWords, long, menu, metresBetween, open, openWords, panel, placeName, placeNote, redraw, redrawBar, store, tell, top, under, wide, numbered } from "./core.js";
 import { asOwn, called, field, LABELS, many, own, pointOf, rowOf, same, searchBar, slim } from "./find.js";
-import { centre, clear, css, dot, feature, fit, flyTo, map, onAsk, onTap, pin, put, sheetTop, sign } from "./map.js";
+import { centre, clear, css, dot, feature, fit, flyTo, map, onAsk, onTap, pin, put, seen, sheetTop, sign } from "./map.js";
 import { canPull, goTo, pullTo, reopen, startFrom, stopAt } from "./trip.js";
 import { guide } from "./moving.js";
 import { measure, measuring, share, warnings } from "./extras.js";
@@ -120,12 +120,12 @@ async function settle(label, place) {
 /* A kind of place in view. data: { kind, places, open, moved } */
 async function look(data) {
   if (!map) return Object.assign(data, { places: [], failed: "This needs the map." });
-  const bounds = map.getBounds();
+  const box = new URLSearchParams({ kind: data.kind, ...seen() });
   data.places = data.failed = null;
   data.moved = false;
   redraw("kind");
   try {
-    const got = await call(`/api/around?kind=${encodeURIComponent(data.kind)}&south=${bounds.getSouth()}&west=${bounds.getWest()}&north=${bounds.getNorth()}&east=${bounds.getEast()}`);
+    const got = await call(`/api/around?${box}`);
     const { lng, lat } = centre(), away = one => metresBetween([one.lng, one.lat], [lng, lat]);
     data.places = got.places.sort((a, b) => away(a) - away(b));
   } catch (e) { data.failed = e.message; }

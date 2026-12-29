@@ -41,7 +41,8 @@ mimetypes.add_type("application/manifest+json", ".webmanifest")
 mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("font/woff2", ".woff2")
 POLICY = "; ".join([
-    "default-src 'self'", f"script-src 'self' {MAPBOX}", f"style-src 'self' 'unsafe-inline' {MAPBOX}",
+    # The map unpacks its 3D landmarks with WebAssembly. That allows nothing else: a script still can't be made from text.
+    "default-src 'self'", f"script-src 'self' 'wasm-unsafe-eval' {MAPBOX}", f"style-src 'self' 'unsafe-inline' {MAPBOX}",
     "worker-src blob:", f"img-src 'self' data: blob: {MAPBOX}",
     f"connect-src 'self' {MAPBOX} https://*.tiles.mapbox.com https://events.mapbox.com",
     "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'"])

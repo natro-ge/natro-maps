@@ -38,12 +38,13 @@ Chosen for the redesign, and built (2026-12-28): one search box in a card on the
 - The page is in English only. Place names come in both languages.
 - Commutes became a warning on a trip. My drives moved to the profile menu, and its road speeds are a map layer.
 - The Layers menu, chosen from four designs (2026-12-29): a picture for each layer of what it draws. Removed as layers: only the jams, metro and bus lines, and all of Rustavi's buses. Light and dark is the button in the corner, or in the profile menu on a phone.
+- 3D, the first step of what was taken from nokro (2026-12-29): Mapbox's own terrain and buildings on the same map, not nokro's engine, so routes, traffic, buses and places stay as they are. Standard flattens its hills up close, so the page sets its own at their real height, with shading. Off by default. Next: how much a walk climbs, then walking times by the slope, a flight along the route, following a bus.
 
 Limits:
 - Mapbox results are shown and never stored: not on disk, not in logs.
 - What a jam is caused by can't be told: Mapbox gave no incidents for any trip tried here. Jams are known only for a trip that starts now.
 - Mapbox knows two roads at most here, and names a stretch by its first metres. More roads, and the street of every piece, come from our own map engine.
-- Mapbox's Raster Tiles API answers 429 for this account. Satellite works through its Static Tiles API (512 px tiles of `satellite-v9`), free up to 200,000 tiles a month.
+- Mapbox's Raster Tiles API answers 429 for this account. Satellite works through its Static Tiles API (512 px tiles of `satellite-v9`), free up to 200,000 tiles a month. Tilted, a view takes about twice as many.
 - Places are OpenStreetMap's: no photos, reviews or ratings, and about a quarter of shops have opening hours. Google's can't be shown on another company's map.
 - The metro's waits go by how often its timetable has trains at that hour. Nothing says where trains really are: the ones on the map are drawn by the timetable, hollow. Buses go by their city's timetable, which doesn't allow for traffic: a bus can come some minutes early or late.
 - Tbilisi's buses are on the map a line at a time: its server is asked about each line by itself, and there are 280.
