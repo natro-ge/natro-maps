@@ -317,8 +317,6 @@ def test_the_citys_lines_take_the_place_of_the_maps(real):
     assert not five.calls[-1][2] and not five.calls[0][3]
     assert len(both.shapes(five.id)) > 100 and both.shapes(1) == [[1, 2]]
     assert len(transit.lines) == 4 and transit.lines[1].calls[0][0] == NUMBER["b2"]  # the first one is as it was
-    # The map draws the city's own.
-    assert sum(whose == "rustavi" for *_, whose in both.network()["stops"]) >= 57
 
 
 def test_a_real_trip(real):

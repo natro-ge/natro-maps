@@ -752,23 +752,15 @@ class Transit:
                        and not line.sort.startswith("rustavi")}, key=lambda ref: (len(ref), ref))
 
     def network(self):
-        """The metro's lines and stations, the buses' streets and their stops, as light as a map needs them."""
-        metro, buses = {}, {"rustavi": set(), "tbilisi": set(), "minibus": set()}
+        """The metro's lines and stations, as light as a map needs them."""
+        metro = {}
         for line in self.lines:
-            shape = self.shapes(line.id) or [(self.points[stop].lng, self.points[stop].lat) for stop, *_ in line.calls]
             if line.kind == "metro":
+                shape = self.shapes(line.id) or [(self.points[stop].lng, self.points[stop].lat) for stop, *_ in line.calls]
                 metro.setdefault(line.name, {"name": line.name, "line": lighter(shape, 4), "stations": [
                     {"name": self.points[stop].name, "lng": self.points[stop].lng, "lat": self.points[stop].lat}
                     for stop, *_ in line.calls]})
-            else:  # many go by the same streets: each stretch is drawn once
-                light = lighter(shape, 8)
-                buses[hue(line)].update(tuple(sorted(pair)) for pair in zip(light, light[1:]) if pair[0] != pair[1])
-        # The last: whose buses stop there, the first of them. The city's own stops are better known (buses.py).
-        stops = [[round(self.points[i].lng, 5), round(self.points[i].lat, 5), self.points[i].name,
-                  min((hue(self.lines[index]) for index, _ in self.at[i]), key=["tbilisi", "minibus", "rustavi"].index,
-                      default="tbilisi")]
-                 for i, stop in enumerate(self.stops) if stop[1] == "bus"]
-        return {"metro": list(metro.values()), "buses": {whose: sorted(them) for whose, them in buses.items()}, "stops": stops}
+        return {"metro": list(metro.values())}
 
     # --- drawing
 
@@ -786,14 +778,6 @@ class Transit:
                 route = None
             return route[1] if route else straight
         return []
-
-
-def hue(line):
-    """Whose bus it is, for its colour, as busHue in page/core.js has it: Tbilisi's have three digits, and its minibuses'
-    begin with 4 or 5."""
-    if line.sort.startswith("rustavi"):
-        return "rustavi"
-    return "minibus" if len(line.ref) > 2 and line.ref[0] in "45" else "tbilisi"
 
 
 def _open(hours, minute):

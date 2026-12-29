@@ -16,7 +16,7 @@ function chips() {
   $("chips").replaceChildren(...(app.setup.buses ? [h("button", { type: "button", class: "of-bus", onclick: () => open("buses", {}) }, icon("bus", 18), "Buses")] : []), ...first.map(kind => h("button", { type: "button", class: `of-${kind}`, onclick: () => open("kind", { kind }) }, icon(kindIcon(kind), 18), CHIPS[kind])),
     ...(rest.length ? [h("button", { type: "button", "aria-haspopup": "menu", "aria-label": "More kinds of place", title: "More", onclick: e => menu(e.currentTarget, "", rest.map(kind => [kindIcon(kind), many(kind), () => open("kind", { kind })])) }, icon("more", 18))] : []));
 }
-$("light").addEventListener("click", () => theme.set(theme.dark ? "light" : "dark"));
+$("light").addEventListener("click", () => theme.flip());
 $("you").addEventListener("click", e => you(e.currentTarget));
 $("locate").addEventListener("click", findMe);
 $("measure").addEventListener("click", () => measuring() ? stopMeasuring() : measure());

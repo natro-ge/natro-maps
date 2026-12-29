@@ -18,6 +18,8 @@
       try { localStorage.setItem("theme", to); } catch { /* only until the page is closed */ }
       show();
     },
+    /* The other one. When that's what the device has too, it goes on following the device. */
+    flip() { const dark = !this.dark; this.set(dark === device.matches ? "auto" : dark ? "dark" : "light"); },
   };
   device.addEventListener("change", show);
   show();

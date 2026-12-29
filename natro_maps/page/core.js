@@ -111,6 +111,7 @@ const KIND_ICONS = { pharmacy: "pharmacy", fuel: "fuel", charging: "charging", g
   hospital: "health", clinic: "health", home: "home", work: "work", bus: "bus", here: "locate" };
 export const kindWords = kind => KINDS[kind] || kind;
 export const kindIcon = kind => KIND_ICONS[kind] || "pin";
+export const hasIcon = kind => kind in KIND_ICONS;
 export const capital = text => text ? text[0].toUpperCase() + text.slice(1) : "";
 /* A shop nobody named is mapped by its kind: say so, and don't call it "pharmacy". */
 export const placeName = place => place.name === place.kind ? `Unnamed ${kindWords(place.kind)}` : place.name;

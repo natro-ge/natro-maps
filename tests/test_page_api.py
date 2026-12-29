@@ -97,7 +97,7 @@ def test_how_far():
 def test_the_lines():
     assert client().get("/api/lines").status_code == 503
     lines = client(transit=city(METRO, BUS)).get("/api/lines").json()
-    assert lines["metro"] and lines["buses"] and lines["stops"] and lines["metro"][0]["stations"][0]["name"]
+    assert list(lines) == ["metro"] and lines["metro"][0]["stations"][0]["name"]
 
 
 POINTS = [{"lat": 41.55, "lng": 45.0, "name": "A"}, {"lat": 41.71, "lng": 44.75, "name": "B"}]

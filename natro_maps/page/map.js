@@ -3,7 +3,7 @@ import { $, app, h, icon, store, tell, wide } from "./core.js";
 
 export let map = null;
 let drawn = false;  // the style is in, so layers can be added
-export const looks = { sat: store.get("satellite", false), traffic: store.get("traffic", false), jams: store.get("jams", false), lines: store.get("lines", false), speeds: store.get("speeds", false), fleet: store.get("fleet", false), trains: store.get("trains", false) };
+export const looks = { sat: store.get("satellite", false), traffic: store.get("traffic", false), speeds: store.get("speeds", false), trains: store.get("trains", false) };
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 const EMPTY = { type: "FeatureCollection", features: [] };
 const data = {};  // what each source holds, kept because changing the style throws the sources away
@@ -15,7 +15,6 @@ const ROUND = { "line-cap": "round", "line-join": "round" };
 const LAYERS = [
   ["reach", "reach", "fill", { "fill-color": ["get", "colour"], "fill-opacity": ["get", "opacity"] }],
   ["reach-edge", "reach", "line", { "line-color": ["get", "colour"], "line-width": 1.5, "line-opacity": 0.7 }],
-  ["buses", "buses", "line", { "line-color": ["get", "colour"], "line-width": width(0.8, 4), "line-opacity": 0.55 }, ROUND],
   ["metro-case", "metro", "line", { "line-color": ["get", "case"], "line-width": width(5, 11) }, ROUND],
   ["metro", "metro", "line", { "line-color": ["get", "colour"], "line-width": width(3, 7) }, ROUND],
   ["roads", "roads", "line", { "line-color": ["get", "colour"], "line-width": width(3, 7) }, ROUND],
@@ -27,23 +26,22 @@ const LAYERS = [
   ["chosen-case", "chosen", "line", { "line-color": CASE, "line-width": width(7.5, 13) }, ROUND],
   ["chosen", "chosen", "line", { "line-color": ["get", "colour"], "line-width": width(5, 9.5) }, ROUND, ["!=", ["get", "kind"], "walk"]],
   ["walks", "chosen", "line", { "line-color": ["get", "colour"], "line-width": 4.5, "line-dasharray": [0.1, 1.8] }, ROUND, ["==", ["get", "kind"], "walk"]],
-  ["bus-stops", "bus-stops", "circle", { "circle-radius": width(2, 6), "circle-color": ["get", "fill"], "circle-stroke-width": 2, "circle-stroke-color": ["get", "colour"] }, {}, null, 13.2],
   ["city-stops", "city-stops", "circle", { "circle-radius": width(2, 7), "circle-color": ["get", "colour"], "circle-stroke-width": 2, "circle-stroke-color": ["get", "fill"] }, {}, null, 12.5],
   ["line-stops", "line-stops", "circle", { "circle-radius": width(1.5, 7), "circle-color": ["get", "fill"], "circle-stroke-width": width(1.2, 3), "circle-stroke-color": ["get", "colour"] }],
   ["stations", "stations", "circle", { "circle-radius": width(3, 7), "circle-color": ["get", "fill"], "circle-stroke-width": width(2, 3.5), "circle-stroke-color": ["get", "colour"] }],
   ["grip", "chosen", "line", { "line-color": "#000", "line-width": 24, "line-opacity": 0.01 }, ROUND, ["==", ["get", "kind"], "drive"]],
   ["ruler", "ruler", "line", { "line-color": ["get", "colour"], "line-width": 3 }, ROUND],
-  ["spots", "spots", "circle", { "circle-radius": width(6, 10), "circle-color": ["get", "colour"], "circle-stroke-width": 2, "circle-stroke-color": ["get", "fill"], "circle-opacity": ["get", "opacity"] }],
+  ["spots", "spots", "circle", { "circle-radius": width(6, 10), "circle-color": ["get", "colour"], "circle-stroke-width": 2, "circle-stroke-color": ["get", "fill"], "circle-opacity": ["get", "opacity"] }, {}, ["!", ["has", "sign"]]],
+  ["spot-signs", "spots", "symbol", { "icon-opacity": ["get", "opacity"] }, { "icon-image": ["get", "sign"], "icon-size": width(0.55, 1), "icon-allow-overlap": true, "icon-ignore-placement": true }, ["has", "sign"]],
   ["spot-names", "spots", "symbol", { "text-color": ["get", "ink"], "text-halo-color": ["get", "fill"], "text-halo-width": 1.6 },
-    { "text-field": ["get", "name"], "text-size": 13, "text-font": ["DIN Pro Medium", "Arial Unicode MS Regular"], "text-offset": [0, 1.1], "text-anchor": "top", "text-optional": true }, null, 14],
+    { "text-field": ["get", "name"], "text-size": 13, "text-font": ["DIN Pro Medium", "Arial Unicode MS Regular"], "text-offset": ["case", ["has", "sign"], ["literal", [0, 1.4]], ["literal", [0, 1.1]]], "text-anchor": "top", "text-optional": true }, null, 14],
 ];
-const CLICKED = ["others", "spots", "stations", "line-stops", "city-stops", "bus-stops", "roads"];
+const CLICKED = ["others", "spots", "spot-signs", "stations", "line-stops", "city-stops", "roads"];
 /* Live traffic: thin, and only on the roads people drive far on. The smaller ones come as one zooms in. */
 const BIG = ["motorway", "motorway_link", "trunk", "trunk_link", "primary"], MIDDLE = [...BIG, "secondary"], SMALL = [...MIDDLE, "tertiary", "link"];
 const only = names => ["match", ["get", "class"], names, true, false];
 const TRAFFIC = {
   traffic: { filter: ["step", ["zoom"], only(BIG), 13, only(MIDDLE), 15, only(SMALL)], width: width(0.9, 3) },
-  jams: { filter: ["all", ["match", ["get", "congestion"], ["moderate", "heavy", "severe"], true, false], ["step", ["zoom"], only(MIDDLE), 13, only(SMALL)]], width: width(1.8, 4.5) },
 };
 export const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 export const feature = (coordinates, properties = {}, type = "LineString") => ({ type: "Feature", properties, geometry: { type, coordinates } });
@@ -53,6 +51,31 @@ export function put(source, features = []) {
   data[source] = { type: "FeatureCollection", features };
   if (drawn) map.getSource(source)?.setData(data[source]);
 }
+
+/* An icon on a disc, as one picture for the map, so that places close together cover each other whole. Its name is known at once, the picture comes a moment later. */
+const signs = new Map();  // name -> the picture, or null until it's drawn
+export function sign(name, colour, edge) {
+  const id = `${name} ${colour} ${edge}`;
+  if (signs.has(id)) return id;
+  signs.set(id, null);
+  const drawing = icon(name, 20), side = 96, inner = 51, image = new Image(inner, inner);  // three times its size on the map, sharp on a phone
+  for (const [key, to] of Object.entries({ width: inner, height: inner, stroke: edge, color: edge, "stroke-width": 2.2 })) drawing.setAttribute(key, to);
+  image.onload = () => {
+    const pen = Object.assign(document.createElement("canvas"), { width: side, height: side }).getContext("2d");
+    for (const [radius, fill] of [[side / 2, edge], [side / 2 - 6, colour]]) {
+      pen.beginPath();
+      pen.arc(side / 2, side / 2, radius, 0, 2 * Math.PI);
+      pen.fillStyle = fill;
+      pen.fill();
+    }
+    pen.drawImage(image, (side - inner) / 2, (side - inner) / 2, inner, inner);
+    signs.set(id, pen.getImageData(0, 0, side, side));
+    if (drawn) hang(id);
+  };
+  image.src = `data:image/svg+xml,${encodeURIComponent(new XMLSerializer().serializeToString(drawing))}`;
+  return id;
+}
+const hang = id => { if (signs.get(id) && !map.hasImage(id)) map.addImage(id, signs.get(id), { pixelRatio: 3 }); };
 
 async function style() {
   if (!looks.sat) return "mapbox://styles/mapbox/standard";
@@ -126,10 +149,11 @@ function dress() {
   for (const [id, source, type, paint, layout = {}, filter = null, minzoom = 0] of LAYERS) {
     if (!map.getSource(source)) map.addSource(source, { type: "geojson", data: data[source] || EMPTY, tolerance: 0 });
     // Our colours stay as they are at night: Standard would dim them with its lights.
-    const lit = type === "symbol" ? { "text-emissive-strength": 1 } : { [`${type}-emissive-strength`]: 1 };
+    const lit = type === "symbol" ? { "text-emissive-strength": 1, "icon-emissive-strength": 1 } : { [`${type}-emissive-strength`]: 1 };
     add({ id, type, source, paint: { ...paint, ...lit }, layout, minzoom, ...(filter && { filter }) });
   }
   drawn = true;
+  for (const id of signs.keys()) hang(id);  // the last style took them with it
   if (!looks.sat) map.setConfigProperty("basemap", "lightPreset", theme.dark ? "night" : "day");
 }
 

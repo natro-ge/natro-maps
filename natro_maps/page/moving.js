@@ -1,8 +1,8 @@
-/* The buses on the map, as they go. The server says where along its line each one is, every 10 seconds for the
-   line that's open and every 30 for all of Rustavi's. In between a bus glides along the line from where it was to where it
+/* The buses on the map, as they go. The server says where along its line each one is, every 10 seconds, for the
+   line that's open. In between a bus glides along the line from where it was to where it
    is by the newest word. So it's always a little behind, and never at a place it hasn't been. */
 import { $, busHue, call, h, metresBetween, tell } from "./core.js";
-import { looks, map, room } from "./map.js";
+import { map, room } from "./map.js";
 
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 const FASTEST = 25;  // metres a second: further than that is a jump, not a drive
@@ -10,9 +10,9 @@ const OLD = 60, GONE = 300;  // seconds without news after which a bus fades, an
 const CLOSED = 80;  // metres between a loop's two ends
 
 /* The lines and stops, asked for once. { version, old, lines, stops } */
-let known = null, asked = null, near = null;
+let known = null, asked = null;
 export function guide(again = false) {
-  if (again || !asked) asked = call("/api/buses").then(got => { known = got; near = null; tracks.clear(); return got; }, e => { asked = null; throw e; });
+  if (again || !asked) asked = call("/api/buses").then(got => { known = got; tracks.clear(); return got; }, e => { asked = null; throw e; });
   return asked;
 }
 /* Tbilisi's lines come without their shapes, as there are too many: each is learnt when it's opened. */
@@ -23,15 +23,6 @@ export function learnt({ id, directions }) {
 export const lineOf = id => known?.lines.find(one => one.id === id);
 export const patternOf = (id, pattern) => lineOf(id)?.patterns.find(one => one.id === pattern);
 export const cityStops = () => known?.stops || [];
-/* Whether the city's own stops cover one of the map's. rustavi: only Rustavi's buses stop there. */
-export function cityStop([lng, lat], rustavi) {
-  if (!known) return false;
-  near ??= new Set(known.stops.flatMap(one => around(one.lng, one.lat)));
-  return rustavi || near.has(around(lng, lat)[4]) && known.stops.some(one => metresBetween([one.lng, one.lat], [lng, lat]) < 30);
-}
-const CELL = 0.0005;
-const around = (lng, lat) => [-1, 0, 1].flatMap(a => [-1, 0, 1].map(b => `${Math.floor(lng / CELL) + a} ${Math.floor(lat / CELL) + b}`));
-
 /* A line as points and the metres to each */
 const tracks = new Map();
 export function unpack(text) {
@@ -97,11 +88,11 @@ export async function watch() {
   clearTimeout(timer);
   const mine = ++round;
   tidy();
-  if (!map || document.hidden || !chosen && !looks.fleet) return;
+  if (!map || document.hidden || !chosen) return;
   let again = 5;
   try {
     await guide();
-    const got = await call(`/api/buses/live?line=${encodeURIComponent(chosen?.line || "")}&everything=${looks.fleet}`);
+    const got = await call(`/api/buses/live?line=${encodeURIComponent(chosen.line)}`);
     if (mine !== round) return;
     if (got.version !== known.version) await guide(true);
     if (mine !== round) return;
@@ -119,7 +110,6 @@ export async function watch() {
   timer = setTimeout(watch, again * 1000);
 }
 document.addEventListener("visibilitychange", watch);
-addEventListener("looks", watch);
 still.addEventListener("change", () => buses.forEach(bus => { if (bus.glide) { bus.metres = bus.glide.from + bus.glide.gone; bus.glide = null; show(bus); } }));
 
 function take(lines) {
@@ -192,10 +182,9 @@ function tidy() {
   const now = performance.now();
   for (const [key, bus] of buses) {
     const mine = chosen?.line === bus.line && chosen.pattern === bus.pattern, silent = (now - bus.heard) / 1000;
-    if (!mine && !looks.fleet || silent > GONE) { vanish(key); continue; }
+    if (!mine || silent > GONE) { vanish(key); continue; }
     bus.element.classList.toggle("old", silent > OLD);
-    bus.element.classList.toggle("mine", mine);
-    bus.element.classList.toggle("aside", !mine && !!chosen);
+    bus.element.classList.add("mine");
     bus.element.classList.toggle("on", key === followed);
   }
 }

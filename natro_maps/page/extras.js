@@ -1,9 +1,9 @@
 /* The rest: the map's layers, measuring, warnings about a trip, recorded drives, heads-ups and sharing. */
-import { $, app, call, clock, close, distance, doing, h, icon, into, long, menu, metresBetween, open, panel, redraw, store, tell, top, wide, busColour } from "./core.js";
+import { $, app, call, clock, close, distance, doing, h, icon, into, long, menu, metresBetween, open, panel, redraw, store, tell, top, wide } from "./core.js";
 import { head } from "./places.js";
 import { clear, css, feature, fit, look, looks, onTap, put, stick } from "./map.js";
 import { reopen, stopWords } from "./trip.js";
-import { cityStop, guide } from "./moving.js";
+import { tile } from "./tiles.js";
 import { bringTrains } from "./trains.js";
 
 /* Sharing: the place or the trip is in the link itself, nothing is kept for it. */
@@ -26,23 +26,21 @@ export function layersButton() {
   const image = h("img", { src: picture(!looks.sat), alt: "", onerror: e => { e.target.hidden = true; } });
   into($("layers"), h("span", { class: "face" }, token() && image, icon("layers"), h("b", {}, "Layers")));
 }
-const INSTEAD = { traffic: "jams", jams: "traffic" };  // one or the other
 function layers() {
-  const type = (sat, words) => h("button", { type: "button", "aria-pressed": String(looks.sat === sat), onclick: () => { look("sat", sat); layersButton(); fill(); } },
-    h("img", { src: picture(sat), alt: "", width: 120, height: 80 }), words);
-  const flip = (name, words, note) => h("button", { type: "button", role: "switch", class: "switch", "aria-checked": String(looks[name]), onclick: async () => {
+  const type = (sat, words) => h("button", { type: "button", class: "pic", "aria-pressed": String(looks.sat === sat), onclick: () => { look("sat", sat); layersButton(); fill(); } },
+    h("span", {}, h("img", { src: picture(sat), alt: "", width: 120, height: 80 })), h("b", {}, words));
+  const flip = (name, words, note) => h("button", { type: "button", role: "switch", class: "pic", "aria-checked": String(looks[name]), onclick: async () => {
     if (bring[name] && !looks[name]) try { await bring[name](); } catch (e) { return tell(e.message, { bad: true }); }
     look(name, !looks[name]);
-    if (looks[name] && name in INSTEAD) look(INSTEAD[name], false);
     overlay();
     fill();
-  } }, h("span", { class: "two" }, h("b", {}, words), h("small", {}, note)), h("i"));
-  const shade = (to, words) => h("button", { type: "button", "aria-pressed": String(theme.kept === to), onclick: () => { theme.set(to); fill(); } }, words);
-  return [h("div", { class: "types", role: "group", "aria-label": "Kind of map" }, type(false, "Map"), type(true, "Satellite")),
-    h("div", {}, flip("traffic", "Live traffic", "Main roads, right now"), flip("jams", "Traffic jams only", "Just where it's slow"), app.setup.transit && flip("lines", "Metro and bus", "Lines, stations and stops"), app.setup.buses && flip("fleet", "Rustavi's buses, live", "Where each one is, every half a minute"),
+  } }, h("span", {}, tile(name), h("i", {}, icon("tick", 16))), h("b", {}, words), h("small", {}, note));
+  return [h("div", { class: "top" }, h("h2", {}, "Map"), h("button", { type: "button", class: "plain-icon", "aria-label": "Close", onclick: () => { toggleLayers(false); $("layers").focus(); } }, icon("close"))),
+    h("div", { class: "types", role: "group", "aria-label": "Kind of map" }, type(false, "Map"), type(true, "Satellite")),
+    h("h3", {}, "Show on it"),
+    h("div", { class: "over", role: "group", "aria-label": "Shown on the map" }, flip("traffic", "Live traffic", "Main roads, right now"),
       app.setup.trains && flip("trains", "Metro trains", "By the timetable, not live"),
-      app.setup.drives && flip("speeds", "My road speeds", "Learnt from your drives, at this hour")),
-    h("div", { class: "segments", role: "group", "aria-label": "Light or dark" }, shade("light", "Light"), shade("dark", "Dark"), shade("auto", "Auto"))];
+      app.setup.drives && flip("speeds", "My road speeds", "From your drives, at this hour"))];
 }
 function fill() {
   const box = $("layers-panel"), at = [...box.querySelectorAll("button")].indexOf(document.activeElement);
@@ -57,7 +55,7 @@ export function toggleLayers(to = $("layers-panel").hidden) {
   // Beside the card where it reaches this low, or else beside the button.
   const box = $("layers-panel"), card = $("side").getBoundingClientRect();
   box.style.left = wide.matches ? `${Math.max($("layers").offsetLeft + $("layers").offsetWidth + 12, card.bottom > box.offsetTop - 12 ? card.right + 16 : 0)}px` : "";
-  box.querySelector("button").focus({ preventScroll: true });
+  box.querySelector(".pic").focus({ preventScroll: true });
 }
 /* The button is in the corner, unless the card is there. */
 new ResizeObserver(() => document.body.classList.toggle("tall", $("side").getBoundingClientRect().bottom > innerHeight - 110)).observe($("side"));
@@ -66,11 +64,6 @@ $("layers-panel").addEventListener("keydown", e => { if (e.key === "Escape") { e
 
 let network = null, speeds = [];
 const bring = {
-  async lines() {
-    network ??= await call("/api/lines");
-    if (app.setup.buses) await guide().catch(() => {});  // its stops take the place of the map's own in Rustavi
-  },
-  fleet: () => guide(),
   async trains() {
     network ??= await call("/api/lines");
     await bringTrains();
@@ -83,9 +76,7 @@ const bring = {
 };
 const tbilisiDay = () => new Date().toLocaleString("en-US", { timeZone: "Asia/Tbilisi" });
 export function overlay() {
-  const lines = looks.lines && network, metro = (looks.lines || looks.trains) && network, shown = roads.length ? roads : looks.speeds ? speeds : [], fill = css("--p"), edge = css("--case");
-  put("buses", lines ? ["minibus", "tbilisi", "rustavi"].map(hue => feature(network.buses[hue], { colour: css(busColour(hue)) }, "MultiLineString")) : []);
-  put("bus-stops", lines ? network.stops.filter(([lng, lat, , hue]) => !cityStop([lng, lat], hue === "rustavi")).map(([lng, lat, name, hue]) => feature([lng, lat], { name, colour: css(busColour(hue)), fill }, "Point")) : []);
+  const metro = looks.trains && network, shown = roads.length ? roads : looks.speeds ? speeds : [], fill = css("--p"), edge = css("--case");
   const hue = one => css(/saburtalo/i.test(one.name) ? "--green" : "--red");
   put("metro", metro ? network.metro.map(one => feature(one.line, { colour: hue(one), case: edge })) : []);
   put("stations", metro ? network.metro.flatMap(one => one.stations.map(({ name, lng, lat }) => feature([lng, lat], { name, colour: hue(one), fill }, "Point"))) : []);
@@ -94,9 +85,8 @@ export function overlay() {
 addEventListener("paint", () => { overlay(); if (token()) layersButton(); });
 export async function startLayers() {
   layersButton();
-  if (!app.setup.buses) looks.fleet = false;
   if (!app.setup.trains) looks.trains = false;
-  for (const name of ["lines", "speeds", "fleet", "trains"]) if (looks[name]) try { await bring[name](); } catch { looks[name] = false; }
+  for (const name of ["speeds", "trains"]) if (looks[name]) try { await bring[name](); } catch { looks[name] = false; }
   dispatchEvent(new Event("looks"));
   overlay();
 }
@@ -355,6 +345,6 @@ export function you(at) {
   const apple = /iPhone|iPad/.test(navigator.userAgent) && !matchMedia("(display-mode: standalone)").matches;
   menu(at, "", [app.setup.saves && ["star", "Saved places and trips", () => open("saved")], app.setup.drives && ["car", "My drives", () => open("drives")], app.setup.people && ["user", "Who's using it", () => open("people")],
     (install || apple) && ["plus", "Put it on the home screen", () => install ? install.prompt() : tell("In Safari, tap Share, then Add to Home Screen.", { stay: true })],
-    [theme.dark ? "sun" : "moon", theme.dark ? "Light colours" : "Dark colours", () => theme.set(theme.dark ? "light" : "dark")]], at);
+    [theme.dark ? "sun" : "moon", theme.dark ? "Light colours" : "Dark colours", () => theme.flip()]], at);
 }
 

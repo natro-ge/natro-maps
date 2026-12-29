@@ -491,7 +491,6 @@ def test_without_a_key(monkeypatch):
     monkeypatch.delenv("RUSTAVI_BUS_KEY", raising=False)
     assert Buses.from_env() is None
     assert page().get("/api/setup").json()["buses"] is False and page().get("/api/buses").status_code == 404
-    assert page(transit=city(METRO, BUS)).get("/api/lines").json()["stops"][0][3] == "tbilisi"
 
 
 def test_the_page_asks(kept):

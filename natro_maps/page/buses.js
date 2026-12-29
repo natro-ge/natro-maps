@@ -1,7 +1,7 @@
 /* The buses of Rustavi and Tbilisi: the list of them, a stop with its next ones, a line with its stops and timetable, and one bus to
    follow. Times come as minutes from the midnight their day began at, and run past 24:00. */
 import { app, call, distance, doing, h, icon, metresBetween, open, panel, redraw, store, top, under, busColour, busHue, numbered, stopHue } from "./core.js";
-import { clear, css, feature, fit, flyTo, looks, map, onTap, pin, put, whereAmI } from "./map.js";
+import { clear, css, feature, fit, flyTo, map, onTap, pin, put, whereAmI } from "./map.js";
 import { head, inView, openPlace } from "./places.js";
 import { goTo } from "./trip.js";
 import { share } from "./extras.js";
@@ -30,10 +30,10 @@ export async function busRows(text, signal) {
 
 /* The city's stops on the map, while buses are what's looked at */
 function stops() {
-  const shown = app.setup.buses && (looks.lines || looks.fleet || ["buses", "bus-stop"].some(under)) && !under("bus-line");
+  const shown = app.setup.buses && ["buses", "bus-stop"].some(under) && !under("bus-line");
   put("city-stops", shown ? cityStops().map(one => feature([one.lng, one.lat], { id: one.id, colour: css(busColour(stopHue(one.lines))), fill: css("--p") }, "Point")) : []);
 }
-for (const name of ["looks", "paint"]) addEventListener(name, stops);
+addEventListener("paint", stops);
 
 /* Every line, and the stops nearby. data: { failed, close: the nearest stops, here } */
 panel("buses", {

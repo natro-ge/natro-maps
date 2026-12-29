@@ -1,8 +1,9 @@
 /* The panels about places: the first one, a place, a kind of place on the map, how far one gets, and what's saved. */
-import { $, app, call, capital, close, doing, h, icon, kindIcon, kindWords, long, menu, metresBetween, open, openWords, panel, placeName, placeNote, redraw, redrawBar, store, tell, top, under, wide, numbered } from "./core.js";
+import { $, app, call, capital, close, doing, h, hasIcon, icon, kindIcon, kindWords, long, menu, metresBetween, open, openWords, panel, placeName, placeNote, redraw, redrawBar, store, tell, top, under, wide, numbered } from "./core.js";
 import { asOwn, called, field, LABELS, many, own, pointOf, rowOf, same, searchBar, slim } from "./find.js";
-import { centre, clear, css, dot, feature, fit, flyTo, map, onAsk, onTap, pin, put, sheetTop } from "./map.js";
+import { centre, clear, css, dot, feature, fit, flyTo, map, onAsk, onTap, pin, put, sheetTop, sign } from "./map.js";
 import { canPull, goTo, pullTo, reopen, startFrom, stopAt } from "./trip.js";
+import { guide } from "./moving.js";
 import { measure, measuring, share, warnings } from "./extras.js";
 
 const button = (row, key) => h("button", { type: "button", class: "row", "data-key": key || row.label, onclick: doing(row.does) }, rowOf(row));
@@ -31,6 +32,17 @@ async function learn(data) {
   if (top().data !== data) return;
   redrawBar("place");
   redraw("place");
+  if (!data.about?.buses?.length || !app.setup.buses) return;
+  try { data.lines = new Map((await guide()).lines.filter(one => one.patterns.length).map(one => [one.number, one.id])); } catch { return; }  // the numbers stay, they just don't open
+  if (top().data === data) redraw("place");
+}
+/* The buses' numbers. Each opens its line, where the city has one by that number: some are only on the map. */
+const FEW = 21;
+function numbersOf(data) {
+  const { buses } = data.about, shown = data.every ? buses : buses.slice(0, FEW);
+  return h("span", { class: "numbers open" }, shown.map(one => data.lines?.has(one)
+    ? h("button", { type: "button", "data-key": `bus-${one}`, "aria-label": `Bus ${one}`, title: `Bus ${one}`, onclick: () => open("bus-line", { id: data.lines.get(one) }) }, numbered(one)) : numbered(one)),
+    buses.length > shown.length && h("button", { type: "button", class: "text", "data-key": "every-bus", onclick: () => { data.every = true; redraw("place"); } }, `${buses.length - FEW} more`));
 }
 panel("place", {
   enter(data) {
@@ -50,7 +62,7 @@ panel("place", {
       if (about.every) facts.push(["metro", `A train about every ${about.every} min now`]);
       for (const { towards, times } of about.trains || []) facts.push(["clock", `To ${towards}: ${times.join(", ")}`, "", "By the timetable, not live"]);
       if (about.address) facts.push(["pin", about.address]);
-      if (about.buses?.length) facts.push(["bus", h("span", { class: "numbers" }, about.buses.slice(0, 21).map(one => numbered(one)), about.buses.length > 21 && ` and ${about.buses.length - 21} more`), "", data.stop ? "" : "Buses that stop nearby"]);
+      if (about.buses?.length) facts.push(["bus", numbersOf(data), "", data.stop ? "" : "Buses that stop nearby"]);
     }
     return [h("header", { class: "place-head" }, h("h2", {}, name || h("span", { class: "bone wide" })), place.ka && h("p", { class: "ka", lang: "ka" }, place.ka),
         h("p", { class: "soft" }, (about ? placeNote(data.stop ? { ...about, kind: "bus stop" } : about) : placeNote(place)) || (failed ? "" : "Looking it up"))),
@@ -125,9 +137,10 @@ const listed = data => (data.places || []).filter(one => !data.open || one.open?
 let kindNow = null;
 function spots(data) {
   kindNow = data;
-  const colours = { yes: css("--acc"), no: css("--alt") };
+  const colours = { yes: css("--acc"), no: css("--alt") }, known = hasIcon(data.kind), hue = one => one.open && !one.open.open ? colours.no : colours.yes;
   put("spots", listed(data).map(one => feature([one.lng, one.lat], { id: one.id, name: one.name === one.kind ? "" : one.name, opacity: one.open && !one.open.open ? 0.55 : 1,
-    colour: one.open && !one.open.open ? colours.no : colours.yes, fill: css("--p"), ink: css("--ink") }, "Point")));
+    colour: hue(one), fill: css("--p"), ink: css("--ink"),
+    ...(known && { sign: sign(kindIcon(data.kind), hue(one), css("--p")) }) }, "Point")));
 }
 addEventListener("paint", () => kindNow && spots(kindNow));
 addEventListener("moved", () => {
@@ -205,14 +218,14 @@ onTap((at, what) => {
     call(`/api/spot?lat=${at.lat}&lng=${at.lng}`).then(got => settle(data.label, { name: got.label, lat: at.lat, lng: at.lng })).catch(e => tell(e.message, { bad: true }));
     return true;
   }
-  if (what?.layer === "spots") {
+  if (["spots", "spot-signs"].includes(what?.layer)) {
     const one = kindNow?.places.find(one => one.id === what.id);
     if (one) openPlace(one);
     return true;
   }
-  if (what?.layer === "stations" || what?.layer === "bus-stops" || what?.layer === "named" && what.name) {
-    const [lng, lat] = what.at || [at.lng, at.lat], stop = what.layer === "bus-stops";
-    openPlace({ name: "", lat, lng }, { title: stop ? "" : what.name, stop });
+  if (what?.layer === "stations" || what?.layer === "named" && what.name) {
+    const [lng, lat] = what.at || [at.lng, at.lat];
+    openPlace({ name: "", lat, lng }, { title: what.name });
     return true;
   }
   if (name === "place") close();  // a click beside it puts it away
